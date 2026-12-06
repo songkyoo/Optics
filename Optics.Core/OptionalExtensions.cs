@@ -23,6 +23,41 @@ public static class OptionalExtensions
 
     public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
         this Optional<T, TValue1> optional,
+        OptionalGetter<TValue1, TValue2> optionalGetter
+    )
+    {
+        return optional.ToOptionalGetter().Compose(optionalGetter);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return optional.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return optional.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        TValue2 defaultValue
+    )
+    {
+        return optional.Compose(optionalGetter).ToGetter(defaultValue);
+    }
+
+    public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
         OptionalGetter<Maybe<TValue1>, TValue2> optionalGetter
     )
     {
@@ -49,6 +84,41 @@ public static class OptionalExtensions
 
             return value2;
         });
+    }
+
+    public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        Getter<TValue1, TValue2> getter
+    )
+    {
+        return optional.ToOptionalGetter().Compose(getter);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        Getter<TValue1, TValue2> getter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return optional.Compose(getter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        Getter<TValue1, TValue2> getter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return optional.Compose(getter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Optional<T, TValue1> optional,
+        Getter<TValue1, TValue2> getter,
+        TValue2 defaultValue
+    )
+    {
+        return optional.Compose(getter).ToGetter(defaultValue);
     }
 
     public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(

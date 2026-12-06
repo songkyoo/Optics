@@ -38,6 +38,33 @@ public static class LensExtensions
 
     public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
         this Lens<T, TValue1> lens,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return lens.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return lens.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        TValue2 defaultValue
+    )
+    {
+        return lens.Compose(optionalGetter).ToGetter(defaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
         Func<TValue1, TValue2> getter
     )
     {
@@ -91,6 +118,33 @@ public static class LensExtensions
                 return newValue0;
             }
         );
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
+        Optional<TValue1, TValue2> optional,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return lens.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
+        Optional<TValue1, TValue2> optional,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return lens.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Lens<T, TValue1> lens,
+        Optional<TValue1, TValue2> optional,
+        TValue2 defaultValue
+    )
+    {
+        return lens.Compose(optional).ToLens(defaultValue);
     }
 
     public static Optional<T, TValue2> Compose<T, TValue1, TValue2>(

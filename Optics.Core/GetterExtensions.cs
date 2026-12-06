@@ -37,6 +37,33 @@ public static class GetterExtensions
     }
 
     public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Getter<T, TValue1> getter,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return getter.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Getter<T, TValue1> getter,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return getter.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Getter<T, TValue1> getter,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        TValue2 defaultValue
+    )
+    {
+        return getter.Compose(optionalGetter).ToGetter(defaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
         this Getter<T, TValue1> getter1,
         Func<TValue1, TValue2> getter2
     )

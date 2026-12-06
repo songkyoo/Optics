@@ -235,6 +235,152 @@ public partial class LensTests
         Assert.That(composed.Construct(321), Is.EqualTo(new Person("321", 30, null)));
     }
 
+    private static IEnumerable<TestCaseData> PartialSourceReadCompositions
+    {
+        get
+        {
+            var read = OptionalGetter<int?, int>.Of(
+                optionalGetter: source => source is { } value ? Just(value) : Nothing<int>()
+            );
+            var optional = read.ToOptional((_, value) => value);
+            var prism = read.ToPrism(value => value);
+            var getter = Getter<int, int>.Of(value => value + 1);
+            var optionalGetter = OptionalGetter<int, int>.Of(
+                optionalGetter: value => value >= 0 ? Just(value + 1) : Nothing<int>()
+            );
+
+            yield return new TestCaseData(read.Compose(getter), Just(0)).SetArgDisplayNames("OptionalGetter and Getter");
+            yield return new TestCaseData(read.Compose(optionalGetter), Nothing<int>()).SetArgDisplayNames("two OptionalGetters");
+            yield return new TestCaseData(optional.Compose(getter), Just(0)).SetArgDisplayNames("Optional and Getter");
+            yield return new TestCaseData(optional.Compose(optionalGetter), Nothing<int>()).SetArgDisplayNames("Optional and OptionalGetter");
+            yield return new TestCaseData(prism.Compose(getter), Just(0)).SetArgDisplayNames("Prism and Getter");
+            yield return new TestCaseData(prism.Compose(optionalGetter), Nothing<int>()).SetArgDisplayNames("Prism and OptionalGetter");
+        }
+    }
+
+    [TestCaseSource(nameof(PartialSourceReadCompositions))]
+    public void When_ComposingPartialSourceWithRawRead_Should_PassOnlyPresentValues(
+        OptionalGetter<int?, int> composed,
+        Maybe<int> expectedForNegative
+    )
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(composed.Get(7), Is.EqualTo(Just(8)));
+            Assert.That(composed.Get(null).IsNothing, Is.True);
+            Assert.That(composed.Get(-1), Is.EqualTo(expectedForNegative));
+        });
+    }
+
+    [Test]
+    public void When_PromotingComposedRead_Should_InvokeDefaultOnlyForMissingValue()
+    {
+        var outer = Optional<int?, int>.Of(
+            optionalGetter: source => source is { } value ? Just(value) : Nothing<int>(),
+            setter: (_, value) => value
+        );
+        var inner = OptionalGetter<int, int>.Of(
+            optionalGetter: value => value >= 0 ? Just(value + 1) : Nothing<int>()
+        );
+        var defaultCalls = 0;
+        var composed = outer.Compose(inner, source =>
+        {
+            defaultCalls++;
+            return source.GetValueOrDefault(-1);
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(composed.Get(7), Is.EqualTo(8));
+            Assert.That(defaultCalls, Is.Zero);
+            Assert.That(composed.Get(null), Is.EqualTo(-1));
+            Assert.That(composed.Get(-2), Is.EqualTo(-2));
+            Assert.That(defaultCalls, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void When_ComposingTotalReadsWithOptionalGetter_Should_PromoteToTotalRead()
+    {
+        var getter = Getter<int?, int>.Of(source => source.GetValueOrDefault());
+        var lens = Lens<int?, int>.Of(getter: source => source.GetValueOrDefault(), setter: (_, value) => value);
+        var iso = Iso<int?, int>.Of(getter: source => source.GetValueOrDefault(), constructor: value => value);
+        var partial = OptionalGetter<int, int>.Of(optionalGetter: value => value == 0 ? Nothing<int>() : Just(value));
+
+        Getter<int?, int>[] compositions =
+        [
+            getter.Compose(partial, source => source.GetValueOrDefault(-1)),
+            lens.Compose(partial, () => -1),
+            iso.Compose(partial, defaultValue: -1),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var composed in compositions)
+            {
+                Assert.That(composed.Get(7), Is.EqualTo(7));
+                Assert.That(composed.Get(null), Is.EqualTo(-1));
+            }
+        });
+    }
+
+    [Test]
+    public void When_ComposingLensOrIsoWithOptionalAndDefault_Should_KeepExistingSetter()
+    {
+        var lens = Lens<int, int>.Of(getter: value => value / 10, setter: (_, value) => value * 10);
+        var iso = Iso<int, int>.Of(getter: value => value / 10, constructor: value => value * 10);
+        var partial = Optional<int, int>.Of(
+            optionalGetter: value => value > 0 ? Just(value) : Nothing<int>(),
+            setter: (source, value) => source + value
+        );
+
+        Lens<int, int>[] compositions =
+        [
+            lens.Compose(partial, defaultValue: -1),
+            iso.Compose(partial, () => -1),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var composed in compositions)
+            {
+                Assert.That(composed.Get(20), Is.EqualTo(2));
+                Assert.That(composed.Get(-20), Is.EqualTo(-1));
+                Assert.That(composed.Set(-20, 5), Is.EqualTo(30));
+            }
+        });
+    }
+
+    [Test]
+    public void When_ComposingPrismOrIsoWithPrismAndDefault_Should_PreserveConstruction()
+    {
+        var prism = Prism<int, int>.Of(
+            optionalGetter: value => value > 0 ? Just(value / 10) : Nothing<int>(),
+            constructor: value => value * 10
+        );
+        var iso = Iso<int, int>.Of(getter: value => value / 10, constructor: value => value * 10);
+        var inner = Prism<int, int>.Of(
+            optionalGetter: value => value > 0 ? Just(value + 1) : Nothing<int>(),
+            constructor: value => value - 1
+        );
+
+        Iso<int, int>[] compositions =
+        [
+            prism.Compose(inner, _ => -1),
+            iso.Compose(inner, defaultValue: -1),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var composed in compositions)
+            {
+                Assert.That(composed.Get(20), Is.EqualTo(3));
+                Assert.That(composed.Get(-20), Is.EqualTo(-1));
+                Assert.That(composed.Construct(6), Is.EqualTo(50));
+            }
+        });
+    }
+
     [Test]
     public void When_ComposingGettersWithOptionalReadsAndDefault_Should_UseDefaultOnMissingRead()
     {

@@ -38,6 +38,33 @@ public static class IsoExtensions
 
     public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
         this Iso<T, TValue1> iso,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        TValue2 defaultValue
+    )
+    {
+        return iso.Compose(optionalGetter).ToGetter(defaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
         Func<TValue1, TValue2> getter
     )
     {
@@ -134,6 +161,33 @@ public static class IsoExtensions
                 return newValue0;
             }
         );
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Optional<TValue1, TValue2> optional,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Optional<TValue1, TValue2> optional,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Optional<TValue1, TValue2> optional,
+        TValue2 defaultValue
+    )
+    {
+        return iso.Compose(optional).ToLens(defaultValue);
     }
 
     public static Optional<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -284,6 +338,33 @@ public static class IsoExtensions
                 return newValue0;
             }
         );
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Prism<TValue1, TValue2> prism,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(prism).ToIso(getDefaultValue);
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Prism<TValue1, TValue2> prism,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return iso.Compose(prism).ToIso(getDefaultValue);
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Iso<T, TValue1> iso,
+        Prism<TValue1, TValue2> prism,
+        TValue2 defaultValue
+    )
+    {
+        return iso.Compose(prism).ToIso(defaultValue);
     }
 
     public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(

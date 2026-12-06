@@ -23,6 +23,41 @@ public static class PrismExtensions
 
     public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
         this Prism<T, TValue1> prism,
+        OptionalGetter<TValue1, TValue2> optionalGetter
+    )
+    {
+        return prism.ToOptionalGetter().Compose(optionalGetter);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(optionalGetter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        OptionalGetter<TValue1, TValue2> optionalGetter,
+        TValue2 defaultValue
+    )
+    {
+        return prism.Compose(optionalGetter).ToGetter(defaultValue);
+    }
+
+    public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
         OptionalGetter<Maybe<TValue1>, TValue2> optionalGetter
     )
     {
@@ -49,6 +84,41 @@ public static class PrismExtensions
 
             return value2;
         });
+    }
+
+    public static OptionalGetter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Getter<TValue1, TValue2> getter
+    )
+    {
+        return prism.ToOptionalGetter().Compose(getter);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Getter<TValue1, TValue2> getter,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(getter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Getter<TValue1, TValue2> getter,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(getter).ToGetter(getDefaultValue);
+    }
+
+    public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Getter<TValue1, TValue2> getter,
+        TValue2 defaultValue
+    )
+    {
+        return prism.Compose(getter).ToGetter(defaultValue);
     }
 
     public static Getter<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -374,6 +444,33 @@ public static class PrismExtensions
                 return newValue0;
             }
         );
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism1,
+        Prism<TValue1, TValue2> prism2,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return prism1.Compose(prism2).ToIso(getDefaultValue);
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism1,
+        Prism<TValue1, TValue2> prism2,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return prism1.Compose(prism2).ToIso(getDefaultValue);
+    }
+
+    public static Iso<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism1,
+        Prism<TValue1, TValue2> prism2,
+        TValue2 defaultValue
+    )
+    {
+        return prism1.Compose(prism2).ToIso(defaultValue);
     }
 
     public static Prism<T, TValue2> Compose<T, TValue1, TValue2>(

@@ -71,12 +71,8 @@ partial class Optional
 
 <# for (int i = 0; i < n; i++) { #>
                 var value<#= i + 1 #> = optional<#= i + 1 #>.Get(value<#= i #>);
-                if (value<#= i + 1 #>.IsNothing)
-                {
-                    return Nothing<TValue<#= n #>>();
-                }
-
 <# } #>
+
                 return value<#= n #>;
             },
             setter: (source, value) =>
@@ -85,14 +81,16 @@ partial class Optional
 
 <# for (int i = 0; i < n - 1; i++) { #>
                 var value<#= i + 1 #> = optional<#= i + 1 #>.Get(value<#= i #>);
-                if (value<#= i + 1 #>.IsNothing)
+<# } #>
+
+                var newValue<#= n - 1 #> = optional<#= n #>.Set(value<#= n - 1 #>, value);
+<# for (int i = n - 1; i > 0; i--) { #>
+
+                if (newValue<#= i #>.IsNothing)
                 {
                     return source;
                 }
 
-<# } #>
-                var newValue<#= n - 1 #> = optional<#= n #>.Set(value<#= n - 1 #>, value);
-<# for (int i = n - 1; i > 0; i--) { #>
                 var newValue<#= i - 1 #> = optional<#= i #>.Set(value<#= i - 1 #>, newValue<#= i #>.Value);
 <# } #>
 

@@ -60,16 +60,7 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue2>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue2>();
-                }
 
                 return value2;
             },
@@ -78,12 +69,14 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
+
+                var newValue1 = optional2.Set(value1, value);
+
+                if (newValue1.IsNothing)
                 {
                     return source;
                 }
 
-                var newValue1 = optional2.Set(value1, value);
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -159,22 +152,8 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue3>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue3>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue3>();
-                }
 
                 return value3;
             },
@@ -183,19 +162,22 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue2 = optional3.Set(value2, value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -286,28 +268,9 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue4>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue4>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue4>();
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return Nothing<TValue4>();
-                }
 
                 return value4;
             },
@@ -316,26 +279,30 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue3 = optional4.Set(value3, value);
+
+                if (newValue3.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue2 = optional3.Set(value2, newValue3.Value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -441,34 +408,10 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue5>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue5>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue5>();
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return Nothing<TValue5>();
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return Nothing<TValue5>();
-                }
 
                 return value5;
             },
@@ -477,33 +420,38 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return source;
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue4 = optional5.Set(value4, value);
+
+                if (newValue4.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue3 = optional4.Set(value3, newValue4.Value);
+
+                if (newValue3.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue2 = optional3.Set(value2, newValue3.Value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -624,40 +572,11 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
-
                 var value6 = optional6.Get(value5);
-                if (value6.IsNothing)
-                {
-                    return Nothing<TValue6>();
-                }
 
                 return value6;
             },
@@ -666,40 +585,46 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return source;
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return source;
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue5 = optional6.Set(value5, value);
+
+                if (newValue5.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue4 = optional5.Set(value4, newValue5.Value);
+
+                if (newValue4.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue3 = optional4.Set(value3, newValue4.Value);
+
+                if (newValue3.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue2 = optional3.Set(value2, newValue3.Value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -835,46 +760,12 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value6 = optional6.Get(value5);
-                if (value6.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
-
                 var value7 = optional7.Get(value6);
-                if (value7.IsNothing)
-                {
-                    return Nothing<TValue7>();
-                }
 
                 return value7;
             },
@@ -883,47 +774,54 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return source;
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return source;
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return source;
-                }
-
                 var value6 = optional6.Get(value5);
-                if (value6.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue6 = optional7.Set(value6, value);
+
+                if (newValue6.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue5 = optional6.Set(value5, newValue6.Value);
+
+                if (newValue5.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue4 = optional5.Set(value4, newValue5.Value);
+
+                if (newValue4.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue3 = optional4.Set(value3, newValue4.Value);
+
+                if (newValue3.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue2 = optional3.Set(value2, newValue3.Value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;
@@ -1074,52 +972,13 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value6 = optional6.Get(value5);
-                if (value6.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value7 = optional7.Get(value6);
-                if (value7.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
-
                 var value8 = optional8.Get(value7);
-                if (value8.IsNothing)
-                {
-                    return Nothing<TValue8>();
-                }
 
                 return value8;
             },
@@ -1128,54 +987,62 @@ partial class Optional
                 var value0 = source;
 
                 var value1 = optional1.Get(value0);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
                 var value2 = optional2.Get(value1);
-                if (value2.IsNothing)
-                {
-                    return source;
-                }
-
                 var value3 = optional3.Get(value2);
-                if (value3.IsNothing)
-                {
-                    return source;
-                }
-
                 var value4 = optional4.Get(value3);
-                if (value4.IsNothing)
-                {
-                    return source;
-                }
-
                 var value5 = optional5.Get(value4);
-                if (value5.IsNothing)
-                {
-                    return source;
-                }
-
                 var value6 = optional6.Get(value5);
-                if (value6.IsNothing)
-                {
-                    return source;
-                }
-
                 var value7 = optional7.Get(value6);
-                if (value7.IsNothing)
-                {
-                    return source;
-                }
 
                 var newValue7 = optional8.Set(value7, value);
+
+                if (newValue7.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue6 = optional7.Set(value6, newValue7.Value);
+
+                if (newValue6.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue5 = optional6.Set(value5, newValue6.Value);
+
+                if (newValue5.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue4 = optional5.Set(value4, newValue5.Value);
+
+                if (newValue4.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue3 = optional4.Set(value3, newValue4.Value);
+
+                if (newValue3.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue2 = optional3.Set(value2, newValue3.Value);
+
+                if (newValue2.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = optional2.Set(value1, newValue2.Value);
+
+                if (newValue1.IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue0 = optional1.Set(value0, newValue1.Value);
 
                 return newValue0;

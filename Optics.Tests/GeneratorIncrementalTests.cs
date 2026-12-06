@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
-using System.Reflection;
 using Macaron.Optics.Generator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
+
+using static Macaron.Optics.Tests.GeneratorTestCompilation;
 
 namespace Macaron.Optics.Tests;
 
@@ -41,8 +42,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterAppendingSource<LensGenerator>(
             sourceCode,
-            unrelatedSourceCode,
-            typeof(LensOf<>).Assembly
+            unrelatedSourceCode
         );
 
         AssertOutputWasCached(result);
@@ -79,10 +79,10 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterAppendingSource<LensGenerator>(
             sourceCode,
-            duplicateRequestSourceCode,
-            typeof(LensOf<>).Assembly
+            duplicateRequestSourceCode
         );
 
+        Assert.That(result.GeneratedSources, Has.Length.EqualTo(1));
         AssertOutputWasCached(result);
     }
 
@@ -124,8 +124,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterSourceChange<LensGenerator>(
             sourceCode,
-            updatedSourceCode,
-            typeof(LensOf<>).Assembly
+            updatedSourceCode
         );
 
         AssertOutputWasCached(result);
@@ -159,8 +158,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterAppendingSource<LensGenerator>(
             sourceCode,
-            addedMemberSourceCode,
-            typeof(LensOf<>).Assembly
+            addedMemberSourceCode
         );
         var outputReasons = GetOutputReasons(result);
         var generatedCode = result.GeneratedSources.Single().SourceText.ToString();
@@ -203,8 +201,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterAppendingSource<LensGenerator>(
             sourceCode,
-            addedMemberSourceCode,
-            typeof(LensOf<>).Assembly
+            addedMemberSourceCode
         );
         var typeOutputs = result
             .TrackedSteps["LensTypeGenerationModel"]
@@ -274,8 +271,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterSourceChange<LensGenerator>(
             sourceCode,
-            sourceCode,
-            typeof(LensOf<>).Assembly
+            sourceCode
         );
         var hintNames = result.GeneratedSources
             .Select(static source => source.HintName)
@@ -315,9 +311,7 @@ public class GeneratorIncrementalTests
 
         var result = RunAfterAppendingSource<LensOfGenerator>(
             sourceCode,
-            unrelatedSourceCode,
-            typeof(LensOf<>).Assembly,
-            typeof(LensOfAttribute).Assembly
+            unrelatedSourceCode
         );
 
         AssertOutputWasCached(result);
@@ -352,41 +346,22 @@ public class GeneratorIncrementalTests
 
     private static GeneratorRunResult RunAfterAppendingSource<TGenerator>(
         string sourceCode,
-        string appendedSourceCode,
-        params Assembly[] additionalAssemblies
+        string appendedSourceCode
     ) where TGenerator : IIncrementalGenerator, new()
     {
         return RunAfterSourceChange<TGenerator>(
             sourceCode,
-            sourceCode + appendedSourceCode,
-            additionalAssemblies
+            sourceCode + appendedSourceCode
         );
     }
 
     private static GeneratorRunResult RunAfterSourceChange<TGenerator>(
         string sourceCode,
-        string updatedSourceCode,
-        params Assembly[] additionalAssemblies
+        string updatedSourceCode
     ) where TGenerator : IIncrementalGenerator, new()
     {
-        var references = AppDomain
-            .CurrentDomain
-            .GetAssemblies()
-            .Concat(additionalAssemblies)
-            .Where(static assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location))
-            .Select(static assembly => MetadataReference.CreateFromFile(assembly.Location))
-            .Cast<MetadataReference>()
-            .ToImmutableArray();
         var syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-        var compilation = CSharpCompilation.Create(
-            assemblyName: "Macaron.Optics.IncrementalTests",
-            syntaxTrees: [syntaxTree],
-            references: references,
-            options: new CSharpCompilationOptions(
-                outputKind: OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable
-            )
-        );
+        var compilation = CreateCompilation(syntaxTree);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new TGenerator().AsSourceGenerator()],
             additionalTexts: [],

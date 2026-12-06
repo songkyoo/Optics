@@ -1,94 +1,25 @@
-﻿using System.Collections.Immutable;
-using System.Reflection;
 using Macaron.Optics.Generator;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
+
+using static Macaron.Optics.Tests.GeneratorTestCompilation;
 
 namespace Macaron.Optics.Tests;
 
 [TestFixture]
 public class LensGeneratorTests
 {
-    private static void AssertGeneratedCode(string sourceCode, string expected)
-    {
-        var (_, generatedCodes) = CompileAndGetResults<LensGenerator>(
-            sourceCode,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly]
-        );
-        var generatedCode = generatedCodes.FirstOrDefault() ?? "";
-
-        Assert.That(generatedCode.ReplaceLineEndings(), Is.EqualTo(expected.ReplaceLineEndings()));
-    }
-
-    private static void AssertDiagnostic(string sourceCode, string expectedDiagnosticId)
-    {
-        var (diagnostics, _) = CompileAndGetResults<LensGenerator>(
-            sourceCode,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly]
-        );
-
-        var actualDiagnosticIds = diagnostics
-            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.Id)
-            .ToArray();
-
-        Assert.That(actualDiagnosticIds, Has.Some.Matches(expectedDiagnosticId));
-    }
-
-    private static (ImmutableArray<Diagnostic> diagnostics, ImmutableArray<string> generatedCodes) CompileAndGetResults<T>(
-        string sourceCode,
-        int skipGeneratedCodeCount,
-        Assembly[]? additionalAssemblies = null
-    ) where T : IIncrementalGenerator, new()
-    {
-        var references = AppDomain
-            .CurrentDomain
-            .GetAssemblies()
-            .Concat(additionalAssemblies ?? [])
-            .Where(assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location))
-            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
-            .Cast<MetadataReference>()
-            .ToImmutableArray();
-
-        var syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-        var compilation = CSharpCompilation.Create(
-            assemblyName: "Macaron.Optics.Tests",
-            syntaxTrees: [syntaxTree],
-            references: references,
-            options: new CSharpCompilationOptions(
-                outputKind: OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable
-            )
-        );
-
-        var generator = new T();
-        var driver = CSharpGeneratorDriver.Create(generator);
-
-        var result = driver.RunGenerators(compilation).GetRunResult().Results.Single();
-        var generatedSources = result.GeneratedSources;
-        var generatedCodes = generatedSources
-            .Skip(skipGeneratedCodeCount)
-            .Select(static source => source.SourceText.ToString())
-            .ToImmutableArray();
-
-        var allDiagnostics = compilation.GetDiagnostics()
-            .Concat(result.Diagnostics)
-            .ToImmutableArray();
-
-        return (allDiagnostics, generatedCodes);
-    }
-
     [Test]
     public void When_LensOfTypeUsed_Should_GenerateExtensionMethods()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
 
-            public partial record Person(string Name, int Age);
+            public partial record Person(string Name, int Age)
+            {
+                public int ProtectedSet { get; protected set; }
+            }
 
             public class TestClass
             {
@@ -142,7 +73,7 @@ public class LensGeneratorTests
     [Test]
     public void When_OptionalOfTypeUsed_Should_GenerateExtensionMethods()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -226,16 +157,15 @@ public class LensGeneratorTests
             }
             """;
 
-        var (_, generatedCodes) = CompileAndGetResults<LensGenerator>(
-            sourceCode,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly]
-        );
+        var (diagnostics, sources) = RunGenerator<LensGenerator>(sourceCode);
+        var errors = diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        var generatedCodes = sources.Select(static source => source.SourceText.ToString()).ToArray();
         var addressCode = generatedCodes.Single(static code => code.Contains("Address"));
         var personCode = generatedCodes.Single(static code => code.Contains("Person"));
 
         Assert.Multiple(() =>
         {
+            Assert.That(errors, Is.Empty);
             Assert.That(generatedCodes, Has.Length.EqualTo(2));
             Assert.That(addressCode, Does.Contain(" Street("));
             Assert.That(addressCode, Does.Contain(" City("));
@@ -246,19 +176,22 @@ public class LensGeneratorTests
         });
     }
 
-    [Test]
-    public void When_NullableTypeUsed_Should_ReportError()
+    [TestCase("Lens", "string?")]
+    [TestCase("Lens", "int?")]
+    [TestCase("Optional", "string?")]
+    [TestCase("Optional", "int?")]
+    public void When_NullableTypeUsed_Should_ReportError(string optic, string target)
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public class TestClass
+            public static class Usage
             {
-                public void TestMethod()
+                public static void Use()
                 {
-                    var lensOf = Lens.Of<string?>();
+                    _ = {{optic}}.Of<{{target}}>();
                 }
             }
             """,
@@ -266,24 +199,22 @@ public class LensGeneratorTests
         );
     }
 
-    [Test]
-    public void When_InterfaceTypeUsed_Should_ReportError()
+    [TestCase("public interface IPerson { string Name { get; } }", "IPerson")]
+    [TestCase("public class Person { public string? Name { get; set; } }", "Person")]
+    public void When_TargetDoesNotSupportWithExpression_Should_ReportError(string declaration, string target)
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public interface IPerson
-            {
-                string Name { get; }
-            }
+            {{declaration}}
 
-            public class TestClass
+            public static class Usage
             {
-                public void TestMethod()
+                public static void Use()
                 {
-                    var lensOf = Lens.Of<IPerson>();
+                    _ = Lens.Of<{{target}}>();
                 }
             }
             """,
@@ -291,120 +222,37 @@ public class LensGeneratorTests
         );
     }
 
-    [Test]
-    public void When_NormalClassTypeUsed_Should_ReportError()
+    [TestCase("_ = 42;")]
+    [TestCase("_ = OtherFactory.Of<string>();")]
+    [TestCase("_ = Lens.Of<int, int>(value => value, (_, value) => value);")]
+    public void When_SourceHasNoOpticRequest_Should_GenerateNothing(string statement)
     {
-        AssertDiagnostic(
+        AssertGeneratedCode<LensGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public class Person
+            public static class OtherFactory
             {
-                public string Name { get; set; }
+                public static T? Of<T>() => default;
             }
 
-            public class TestClass
+            public static class Usage
             {
-                public void TestMethod()
+                public static void Use()
                 {
-                    var lensOf = Lens.Of<Person>();
+                    {{statement}}
                 }
             }
             """,
-            expectedDiagnosticId: "MOPT0002"
-        );
-    }
-
-    [Test]
-    public void When_NoValidLensOfCalls_Should_GenerateNothing()
-    {
-        AssertGeneratedCode(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            public class TestClass
-            {
-                public void TestMethod()
-                {
-                    // No Lens.Of<T>() calls
-                    var someValue = 42;
-                }
-            }
-            """,
-            expected: ""
-        );
-    }
-
-    [Test]
-    public void When_DuplicateTypesUsed_Should_GenerateOnlyOnce()
-    {
-        AssertGeneratedCode(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            public partial record Person(string Name, int Age);
-
-            public class TestClass
-            {
-                public void TestMethod1()
-                {
-                    var lensOf1 = Lens.Of<Person>();
-                }
-
-                public void TestMethod2()
-                {
-                    var lensOf2 = Lens.Of<Person>();
-                }
-            }
-            """,
-            expected:
-            """
-            // <auto-generated />
-            #nullable enable
-
-            namespace Macaron.Optics
-            {
-                internal static partial class LensOfExtensions
-                {
-                    public static global::Macaron.Optics.Lens<global::Macaron.Optics.Tests.Person, global::System.String> Name(
-                        this LensOf<global::Macaron.Optics.Tests.Person> lensOf
-                    )
-                    {
-                        return global::Macaron.Optics.Lens<global::Macaron.Optics.Tests.Person, global::System.String>.Of(
-                            getter: static source => source.Name,
-                            setter: static (source, value) => source with
-                            {
-                                Name = value,
-                            }
-                        );
-                    }
-
-                    public static global::Macaron.Optics.Lens<global::Macaron.Optics.Tests.Person, global::System.Int32> Age(
-                        this LensOf<global::Macaron.Optics.Tests.Person> lensOf
-                    )
-                    {
-                        return global::Macaron.Optics.Lens<global::Macaron.Optics.Tests.Person, global::System.Int32>.Of(
-                            getter: static source => source.Age,
-                            setter: static (source, value) => source with
-                            {
-                                Age = value,
-                            }
-                        );
-                    }
-                }
-            }
-
-            """
+            expected: []
         );
     }
 
     [Test]
     public void When_StructWithNullableProperties_Should_GenerateWithMaybe()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -412,7 +260,6 @@ public class LensGeneratorTests
             public partial struct Point
             {
                 public int PrivateSet { get; private set; }
-                public int ProtectedSet { get; protected set; }
                 public int X { get; set; }
                 public int? Y { get; set; }
                 public string? Label { get; set; }

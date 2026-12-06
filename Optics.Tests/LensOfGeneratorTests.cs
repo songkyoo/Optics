@@ -1,93 +1,17 @@
-﻿using System.Collections.Immutable;
-using System.Reflection;
 using Macaron.Optics.Generator;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
+
+using static Macaron.Optics.Tests.GeneratorTestCompilation;
 
 namespace Macaron.Optics.Tests;
 
 [TestFixture]
 public class LensOfGeneratorTests
 {
-    private static void AssertGeneratedCode(string sourceCode, params string[] expected)
-    {
-        var (_, generatedCodes) = CompileAndGetResults<LensOfGenerator>(
-            sourceCode,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly, typeof(LensOfAttribute).Assembly]
-        );
-
-        Assert.That(generatedCodes, Has.Length.EqualTo(expected.Length));
-
-        for (int i = 0; i < generatedCodes.Length; i++)
-        {
-            var generatedCode = generatedCodes[i];
-            Assert.That(generatedCode.ReplaceLineEndings(), Is.EqualTo(expected[i].ReplaceLineEndings()));
-        }
-    }
-
-    private static void AssertDiagnostic(string sourceCode, string expectedDiagnosticId)
-    {
-        var (diagnostics, _) = CompileAndGetResults<LensOfGenerator>(
-            sourceCode,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly, typeof(LensOfAttribute).Assembly]
-        );
-
-        var actualDiagnosticIds = diagnostics
-            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.Id)
-            .ToArray();
-
-        Assert.That(actualDiagnosticIds, Has.Some.Matches(expectedDiagnosticId));
-    }
-
-    private static (ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<string> GeneratedCodes) CompileAndGetResults<T>(
-        string sourceCode,
-        int skipGeneratedCodeCount,
-        Assembly[]? additionalAssemblies = null
-    ) where T : IIncrementalGenerator, new()
-    {
-        var references = AppDomain
-            .CurrentDomain
-            .GetAssemblies()
-            .Concat(additionalAssemblies ?? [])
-            .Where(assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location))
-            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
-            .Cast<MetadataReference>()
-            .ToImmutableArray();
-
-        var syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-        var compilation = CSharpCompilation.Create(
-            assemblyName: "Macaron.InterfaceDelegation.Tests",
-            syntaxTrees: [syntaxTree],
-            references: references,
-            options: new CSharpCompilationOptions(
-                outputKind: OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable
-            )
-        );
-
-        var generator = new T();
-        var driver = CSharpGeneratorDriver.Create(generator);
-
-        var result = driver.RunGenerators(compilation).GetRunResult().Results.Single();
-        var generatedSources = result.GeneratedSources;
-        var generatedCodes = generatedSources.Length > skipGeneratedCodeCount
-            ? generatedSources.Skip(skipGeneratedCodeCount).Select(source => source.SourceText.ToString()).ToImmutableArray()
-            : ImmutableArray<string>.Empty;
-
-        var allDiagnostics = compilation.GetDiagnostics()
-            .Concat(result.Diagnostics)
-            .ToImmutableArray();
-
-        return (allDiagnostics, generatedCodes);
-    }
-
     [Test]
     public void When_LensOfAttributeWithoutTypeArgument_Should_UseContainingType()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -137,7 +61,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_LensOfAttributeWithTypeArgument_Should_UseSpecifiedType()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -183,7 +107,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_OptionalOfAttribute_Should_GenerateOptionalLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using Macaron.Functional;
@@ -239,7 +163,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_RecordWithNullableProperties_Should_GenerateMaybeLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -301,7 +225,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_StructWithProperties_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -354,7 +278,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_NestedClasses_Should_GenerateWithCorrectIndentation()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -405,22 +329,21 @@ public class LensOfGeneratorTests
         );
     }
 
-    [Test]
-    public void When_NoPublicProperties_Should_GenerateNothing()
+    [TestCase("")]
+    [TestCase("private int value;")]
+    public void When_TargetHasNoEligibleMembers_Should_GenerateNothing(string memberDeclaration)
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
             public partial record Empty
             {
-                private int value;
+                {{memberDeclaration}}
 
                 [LensOf]
-                public static partial class Lens
-                {
-                }
+                public static partial class Lens { }
             }
             """,
             expected: []
@@ -430,7 +353,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_InheritedProperties_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -481,12 +404,12 @@ public class LensOfGeneratorTests
     [Test]
     public void When_MixedProperties_Should_OnlyGenerateForValidOnes()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
 
-            public partial struct TestClass
+            public partial record TestClass
             {
                 public string PrivateSetProperty { get; private set; }
                 public string ProtectedSetProperty { get; protected set; }
@@ -513,7 +436,7 @@ public class LensOfGeneratorTests
 
             namespace Macaron.Optics.Tests
             {
-                partial struct TestClass
+                partial record TestClass
                 {
                     partial class Lens
                     {
@@ -552,7 +475,7 @@ public class LensOfGeneratorTests
     [TestCase("OptionalOf")]
     public void When_NullableAttributeTargetUsed_Should_ReportError(string attributeName)
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensOfGenerator>(
             sourceCode:
             $$"""
             namespace Macaron.Optics.Tests;
@@ -568,20 +491,19 @@ public class LensOfGeneratorTests
         );
     }
 
-    [Test]
-    public void When_AttributeOnNonStaticClass_Should_ReportError()
+    [TestCase("LensOf")]
+    [TestCase("OptionalOf")]
+    public void When_AttributeOnNonStaticClass_Should_ReportError(string attributeName)
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensOfGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public partial record Person(string Name);
+            public record Person(string Name);
 
-            [LensOf(typeof(Person))]
-            public partial class PersonLens
-            {
-            }
+            [{{attributeName}}(typeof(Person))]
+            public partial class PersonOptics { }
             """,
             expectedDiagnosticId: "MOPT0003"
         );
@@ -591,21 +513,19 @@ public class LensOfGeneratorTests
     [TestCase("OptionalOf")]
     public void When_AttributeTypeOfExpressionCannotBeResolved_Should_GenerateNothing(string attributeName)
     {
-        var (diagnostics, generatedCodes) = CompileAndGetResults<LensOfGenerator>(
+        var (diagnostics, sources) = RunGenerator<LensOfGenerator>(
             sourceCode:
             $$"""
             namespace Macaron.Optics.Tests;
 
             [{{attributeName}}(typeof(MissingPerson))]
             public static partial class PersonOptics;
-            """,
-            skipGeneratedCodeCount: 0,
-            additionalAssemblies: [typeof(LensOf<>).Assembly, typeof(LensOfAttribute).Assembly]
+            """
         );
 
         Assert.Multiple(() =>
         {
-            Assert.That(generatedCodes, Is.Empty);
+            Assert.That(sources, Is.Empty);
             Assert.That(diagnostics, Has.Some.Matches<Diagnostic>(diagnostic => diagnostic.Id == "CS0246"));
             Assert.That(
                 diagnostics.Where(static diagnostic => diagnostic.Id.StartsWith("MOPT")),
@@ -614,45 +534,24 @@ public class LensOfGeneratorTests
         });
     }
 
-    [Test]
-    public void When_AttributeTargetIsInterface_Should_ReportError()
+    [TestCase("public interface IPerson { string Name { get; } }", "IPerson")]
+    [TestCase("public class Person { public string? Name { get; set; } }", "Person")]
+    [TestCase("public enum Color { Red, Green, Blue }", "Color")]
+    [TestCase("public delegate void Callback(string value);", "Callback")]
+    public void When_AttributeTargetDoesNotSupportWithExpression_Should_ReportError(
+        string declaration,
+        string target
+    )
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensOfGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public interface IPerson
-            {
-                string Name { get; }
-            }
+            {{declaration}}
 
-            [LensOf(typeof(IPerson))]
-            public static partial class PersonLens
-            {
-            }
-            """,
-            expectedDiagnosticId: "MOPT0004"
-        );
-    }
-
-    [Test]
-    public void When_AttributeTargetIsNormalClass_Should_ReportError()
-    {
-        AssertDiagnostic(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            public class Person
-            {
-                public string Name { get; set; }
-            }
-
-            [LensOf(typeof(Person))]
-            public static partial class PersonLens
-            {
-            }
+            [LensOf(typeof({{target}}))]
+            public static partial class TargetOptics { }
             """,
             expectedDiagnosticId: "MOPT0004"
         );
@@ -661,7 +560,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_GlobalNamespace_Should_GenerateWithoutNamespaceBlock()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using Macaron.Optics;
@@ -700,7 +599,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_OptionalOfWithNullableProperties_Should_GenerateMaybeLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using Macaron.Functional;
@@ -770,29 +669,9 @@ public class LensOfGeneratorTests
     }
 
     [Test]
-    public void When_EmptyRecord_Should_GenerateNothing()
-    {
-        AssertGeneratedCode(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            public partial record Empty
-            {
-                [LensOf]
-                public static partial class Lens
-                {
-                }
-            }
-            """,
-            expected: []
-        );
-    }
-
-    [Test]
     public void When_RecordWithComplexTypes_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using System.Collections.Generic;
@@ -856,7 +735,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_GenericRecord_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -906,7 +785,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_RecordWithConstrainedGeneric_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using System;
@@ -958,7 +837,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_NestedGenericTypes_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             using System.Collections.Generic;
@@ -1015,7 +894,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_RecordWithArrays_Should_GenerateLenses()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -1086,7 +965,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_RecordWithKeywords_Should_EscapeCorrectly()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -1145,76 +1024,17 @@ public class LensOfGeneratorTests
         );
     }
 
-    [Test]
-    public void When_AttributeTargetIsEnum_Should_ReportError()
+    [TestCase("LensOf")]
+    [TestCase("OptionalOf")]
+    public void When_TopLevelAttributeOmitsTarget_Should_ReportError(string attributeName)
     {
-        AssertDiagnostic(
+        AssertDiagnostic<LensOfGenerator>(
             sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
+            $$"""
+            using Macaron.Optics;
 
-            public enum Color
-            {
-                Red, Green, Blue
-            }
-
-            [LensOf(typeof(Color))]
-            public static partial class ColorLens
-            {
-            }
-            """,
-            expectedDiagnosticId: "MOPT0004"
-        );
-    }
-
-    [Test]
-    public void When_AttributeTargetIsDelegate_Should_ReportError()
-    {
-        AssertDiagnostic(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            public delegate void MyDelegate(string value);
-
-            [LensOf(typeof(MyDelegate))]
-            public static partial class DelegateLens
-            {
-            }
-            """,
-            expectedDiagnosticId: "MOPT0004"
-        );
-    }
-
-    [Test]
-    public void When_LensOfAttributeWithoutTypeArgumentOnTopLevelClass_Should_ReportError()
-    {
-        AssertDiagnostic(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            [LensOf]
-            public static partial class PersonLens
-            {
-            }
-            """,
-            expectedDiagnosticId: "MOPT0005"
-        );
-    }
-
-    [Test]
-    public void When_OptionalOfAttributeWithoutTypeArgumentOnTopLevelClass_Should_ReportError()
-    {
-        AssertDiagnostic(
-            sourceCode:
-            """
-            namespace Macaron.Optics.Tests;
-
-            [OptionalOf]
-            public static partial class PersonOptional
-            {
-            }
+            [{{attributeName}}]
+            public static partial class TargetOptics { }
             """,
             expectedDiagnosticId: "MOPT0005"
         );
@@ -1223,7 +1043,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_RecordWithStaticMembers_Should_IgnoreStaticMembers()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;
@@ -1268,7 +1088,7 @@ public class LensOfGeneratorTests
     [Test]
     public void When_SameAttributeUsedInMultipleClasses_ShouldGenerateLensPerClass()
     {
-        AssertGeneratedCode(
+        AssertGeneratedCode<LensOfGenerator>(
             sourceCode:
             """
             namespace Macaron.Optics.Tests;

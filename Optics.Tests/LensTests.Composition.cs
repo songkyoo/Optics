@@ -49,7 +49,7 @@ public partial class LensTests
     }
 
     [Test]
-    public void When_ComposingLensWithPrism_Should_ReplaceEvenIfInnerPrismDoesNotMatch()
+    public void When_ComposingLensWithPrism_Should_WriteOnlyWhenInnerPrismMatches()
     {
         var person = new Person("123", 30, null);
         var unmatched = person with { Name = "unknown" };
@@ -60,20 +60,81 @@ public partial class LensTests
             Assert.That(number.Get(person), Is.EqualTo(Just(123)));
             Assert.That(number.Get(unmatched).IsNothing, Is.True);
             Assert.That(number.Set(person, 456), Is.EqualTo(person with { Name = "456" }));
-            Assert.That(number.Set(unmatched, 456), Is.EqualTo(person with { Name = "456" }));
+            Assert.That(number.Set(unmatched, 456), Is.SameAs(unmatched));
         });
     }
 
     [Test]
-    public void When_ComposingLensWithPrismAndDefault_Should_ReadDefaultOnInnerMismatch()
+    public void When_ComposingLensWithPrismAndDefault_Should_UseDefaultOnlyForRead()
     {
         var person = new Person("unknown", 30, null);
-        var number = Person.Lens.Name.Compose(IntegerPrism, defaultValue: -1);
+        (Lens<Person, int> Number, int DefaultValue)[] compositions =
+        [
+            (Person.Lens.Name.Compose(IntegerPrism, source => -source.Age), -30),
+            (Person.Lens.Name.Compose(IntegerPrism, () => -2), -2),
+            (Person.Lens.Name.Compose(IntegerPrism, defaultValue: -1), -1),
+        ];
 
         Assert.Multiple(() =>
         {
-            Assert.That(number.Get(person), Is.EqualTo(-1));
-            Assert.That(number.Set(person, 456), Is.EqualTo(person with { Name = "456" }));
+            foreach (var (number, defaultValue) in compositions)
+            {
+                Assert.That(number.Get(person), Is.EqualTo(defaultValue));
+                Assert.That(number.Set(person, 456), Is.SameAs(person));
+            }
+        });
+    }
+
+    [Test]
+    public void When_InnerPrismDoesNotMatch_Should_SkipConstructorAndOuterSetter()
+    {
+        var person = new Person("unknown", 30, null);
+        var outerSetCalls = 0;
+        var constructCalls = 0;
+        var lens = Lens<Person, string>.Of(
+            getter: source => source.Name,
+            setter: (source, value) =>
+            {
+                outerSetCalls++;
+                return source with { Name = value };
+            }
+        );
+        var prism = Prism<string, int>.Of(
+            optionalGetter: IntegerPrism.Get,
+            constructor: value =>
+            {
+                constructCalls++;
+                return IntegerPrism.Construct(value);
+            }
+        );
+        var fromLens = lens.Compose(prism);
+        var fromOptional = lens.ToOptional().Compose(prism);
+
+        var lensResult = fromLens.Set(person, 456);
+        var optionalResult = fromOptional.Set(person, 456);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lensResult, Is.SameAs(person));
+            Assert.That(optionalResult, Is.SameAs(person));
+            Assert.That(constructCalls, Is.Zero);
+            Assert.That(outerSetCalls, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void When_ComposingWithPrismConstructor_Should_ReplaceUnmatchedValue()
+    {
+        var person = new Person("unknown", 30, null);
+        var constructor = IntegerPrism.ToConstructor();
+        var fromLens = Person.Lens.Name.Compose(constructor);
+        var fromOptional = Person.Lens.Name.ToOptional().Compose(constructor);
+        var expected = person with { Name = "456" };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromLens.Set(person, 456), Is.EqualTo(expected));
+            Assert.That(fromOptional.Set(person, 456), Is.EqualTo(expected));
         });
     }
 
@@ -111,7 +172,7 @@ public partial class LensTests
     }
 
     [Test]
-    public void When_ComposingOptionalWithPrismAndDefault_Should_WriteOnlyWhenOuterValueExists()
+    public void When_ComposingOptionalWithPrismAndDefault_Should_WriteOnlyWhenBothMatch()
     {
         var nameOptional = Optional<Person, string>.Of(
             optionalGetter: person => person.Name is { } name ? Just(name) : Nothing<string>(),
@@ -120,16 +181,24 @@ public partial class LensTests
         var matched = new Person("123", 30, null);
         var unmatched = matched with { Name = "NaN" };
         var missing = matched with { Name = null! };
-        var number = nameOptional.Compose(IntegerPrism, defaultValue: -1);
+        (Lens<Person, int> Number, int DefaultValue)[] compositions =
+        [
+            (nameOptional.Compose(IntegerPrism, source => -source.Age), -30),
+            (nameOptional.Compose(IntegerPrism, () => -2), -2),
+            (nameOptional.Compose(IntegerPrism, defaultValue: -1), -1),
+        ];
 
         Assert.Multiple(() =>
         {
-            Assert.That(number.Get(matched), Is.EqualTo(123));
-            Assert.That(number.Get(unmatched), Is.EqualTo(-1));
-            Assert.That(number.Get(missing), Is.EqualTo(-1));
-            Assert.That(number.Set(matched, 777), Is.EqualTo(matched with { Name = "777" }));
-            Assert.That(number.Set(unmatched, 777), Is.EqualTo(unmatched with { Name = "777" }));
-            Assert.That(number.Set(missing, 777), Is.SameAs(missing));
+            foreach (var (number, defaultValue) in compositions)
+            {
+                Assert.That(number.Get(matched), Is.EqualTo(123));
+                Assert.That(number.Get(unmatched), Is.EqualTo(defaultValue));
+                Assert.That(number.Get(missing), Is.EqualTo(defaultValue));
+                Assert.That(number.Set(matched, 777), Is.EqualTo(matched with { Name = "777" }));
+                Assert.That(number.Set(unmatched, 777), Is.SameAs(unmatched));
+                Assert.That(number.Set(missing, 777), Is.SameAs(missing));
+            }
         });
     }
 

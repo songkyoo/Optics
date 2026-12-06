@@ -262,6 +262,12 @@ public static class LensExtensions
             },
             setter: (source, value) =>
             {
+                var value1 = lens.Get(source);
+                if (prism.Get(value1).IsNothing)
+                {
+                    return source;
+                }
+
                 var newValue1 = prism.Construct(value);
                 var newValue0 = lens.Set(source, newValue1);
 
@@ -276,22 +282,7 @@ public static class LensExtensions
         Func<T, TValue2> getDefaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = lens.Get(source);
-                var value2 = prism.Get(value1) is { IsJust: true } just ? just.Value : getDefaultValue(source);
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var newValue1 = prism.Construct(value);
-                var newValue0 = lens.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return lens.Compose(prism).ToLens(getDefaultValue);
     }
 
     public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -300,22 +291,7 @@ public static class LensExtensions
         Func<TValue2> getDefaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = lens.Get(source);
-                var value2 = prism.Get(value1) is { IsJust: true } just ? just.Value : getDefaultValue();
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var newValue1 = prism.Construct(value);
-                var newValue0 = lens.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return lens.Compose(prism).ToLens(getDefaultValue);
     }
 
     public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -324,22 +300,7 @@ public static class LensExtensions
         TValue2 defaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = lens.Get(source);
-                var value2 = prism.Get(value1).GetOrElse(defaultValue);
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var newValue1 = prism.Construct(value);
-                var newValue0 = lens.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return lens.Compose(prism).ToLens(defaultValue);
     }
 
     public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(

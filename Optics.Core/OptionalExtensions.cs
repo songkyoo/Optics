@@ -409,7 +409,7 @@ public static class OptionalExtensions
             setter: (source, value) =>
             {
                 var value1 = optional.Get(source);
-                if (value1.IsNothing)
+                if (value1.IsNothing || prism.Get(value1.Value).IsNothing)
                 {
                     return source;
                 }
@@ -428,30 +428,7 @@ public static class OptionalExtensions
         Func<T, TValue2> getDefaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = optional.Get(source);
-                var value2 = value1 is { IsJust: true } just && prism.Get(just.Value) is { IsJust: true } just2
-                    ? just2.Value
-                    : getDefaultValue(source);
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var value1 = optional.Get(source);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
-                var newValue1 = prism.Construct(value);
-                var newValue0 = optional.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return optional.Compose(prism).ToLens(getDefaultValue);
     }
 
     public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -460,30 +437,7 @@ public static class OptionalExtensions
         Func<TValue2> getDefaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = optional.Get(source);
-                var value2 = value1 is { IsJust: true } just && prism.Get(just.Value) is { IsJust: true } just2
-                    ? just2.Value
-                    : getDefaultValue();
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var value1 = optional.Get(source);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
-                var newValue1 = prism.Construct(value);
-                var newValue0 = optional.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return optional.Compose(prism).ToLens(getDefaultValue);
     }
 
     public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
@@ -492,30 +446,7 @@ public static class OptionalExtensions
         TValue2 defaultValue
     )
     {
-        return Lens<T, TValue2>.Of(
-            getter: source =>
-            {
-                var value1 = optional.Get(source);
-                var value2 = value1 is { IsJust: true } just
-                    ? prism.Get(just.Value).GetOrElse(defaultValue)
-                    : defaultValue;
-
-                return value2;
-            },
-            setter: (source, value) =>
-            {
-                var value1 = optional.Get(source);
-                if (value1.IsNothing)
-                {
-                    return source;
-                }
-
-                var newValue1 = prism.Construct(value);
-                var newValue0 = optional.Set(source, newValue1);
-
-                return newValue0;
-            }
-        );
+        return optional.Compose(prism).ToLens(defaultValue);
     }
 
     public static Optional<T, TValue2> Compose<T, TValue1, TValue2>(

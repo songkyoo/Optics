@@ -88,6 +88,15 @@ public static class ConstructorExtensions
         });
     }
 
+    public static Setter<T, TValue> ToSetter<T, TValue>(
+        this Constructor<T, TValue> constructor
+    )
+    {
+        return Setter<T, TValue>.Of(
+            setter: (_, value) => constructor.Construct(value)
+        );
+    }
+
     public static Prism<T, TValue> ToPrism<T, TValue>(
         this Constructor<T, TValue> constructor,
         Func<T, TValue> getter
@@ -152,5 +161,62 @@ public static class ConstructorExtensions
             getter: getter,
             constructor: constructor
         );
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        Func<T, Maybe<TValue>> optionalGetter,
+        Func<T, TValue> getDefaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToIso(constructor, getDefaultValue);
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        Func<T, Maybe<TValue>> optionalGetter,
+        Func<TValue> getDefaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToIso(constructor, getDefaultValue);
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        Func<T, Maybe<TValue>> optionalGetter,
+        TValue defaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToIso(constructor, defaultValue);
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        OptionalGetter<T, TValue> optionalGetter,
+        Func<T, TValue> getDefaultValue
+    )
+    {
+        return optionalGetter.ToIso(constructor, getDefaultValue);
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        OptionalGetter<T, TValue> optionalGetter,
+        Func<TValue> getDefaultValue
+    )
+    {
+        return optionalGetter.ToIso(constructor, getDefaultValue);
+    }
+
+    public static Iso<T, TValue> ToIso<T, TValue>(
+        this Constructor<T, TValue> constructor,
+        OptionalGetter<T, TValue> optionalGetter,
+        TValue defaultValue
+    )
+    {
+        return optionalGetter.ToIso(constructor, defaultValue);
     }
 }

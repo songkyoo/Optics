@@ -561,6 +561,49 @@ public static class PrismExtensions
         );
     }
 
+    public static Setter<T, TValue> ToSetter<T, TValue>(
+        this Prism<T, TValue> prism
+    )
+    {
+        return Setter<T, TValue>.Of(
+            setter: (source, value) => prism.Get(source).IsJust ? prism.Construct(value) : source
+        );
+    }
+
+    public static Optional<T, TValue> ToOptional<T, TValue>(
+        this Prism<T, TValue> prism
+    )
+    {
+        return Optional<T, TValue>.Of(
+            optionalGetter: prism.Get,
+            setter: prism.ToSetter().Set
+        );
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Prism<T, TValue> prism,
+        Func<T, TValue> getDefaultValue
+    )
+    {
+        return prism.ToOptional().ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Prism<T, TValue> prism,
+        Func<TValue> getDefaultValue
+    )
+    {
+        return prism.ToOptional().ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Prism<T, TValue> prism,
+        TValue defaultValue
+    )
+    {
+        return prism.ToOptional().ToLens(defaultValue);
+    }
+
     public static Constructor<T, TValue> ToConstructor<T, TValue>(
         this Prism<T, TValue> prism
     )

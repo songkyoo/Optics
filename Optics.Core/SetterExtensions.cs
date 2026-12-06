@@ -139,4 +139,61 @@ public static class SetterExtensions
             setter: setter
         );
     }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        Func<T, Maybe<TValue>> optionalGetter,
+        Func<T, TValue> getDefaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToLens(setter, getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        Func<T, Maybe<TValue>> optionalGetter,
+        Func<TValue> getDefaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToLens(setter, getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        Func<T, Maybe<TValue>> optionalGetter,
+        TValue defaultValue
+    )
+    {
+        return OptionalGetter<T, TValue>.Of(optionalGetter: optionalGetter)
+            .ToLens(setter, defaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        OptionalGetter<T, TValue> optionalGetter,
+        Func<T, TValue> getDefaultValue
+    )
+    {
+        return optionalGetter.ToLens(setter, getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        OptionalGetter<T, TValue> optionalGetter,
+        Func<TValue> getDefaultValue
+    )
+    {
+        return optionalGetter.ToLens(setter, getDefaultValue);
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Setter<T, TValue> setter,
+        OptionalGetter<T, TValue> optionalGetter,
+        TValue defaultValue
+    )
+    {
+        return optionalGetter.ToLens(setter, defaultValue);
+    }
 }

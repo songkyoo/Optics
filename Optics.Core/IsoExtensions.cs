@@ -368,6 +368,35 @@ public static class IsoExtensions
         );
     }
 
+    public static Setter<T, TValue> ToSetter<T, TValue>(
+        this Iso<T, TValue> iso
+    )
+    {
+        return Setter<T, TValue>.Of(
+            setter: (_, value) => iso.Construct(value)
+        );
+    }
+
+    public static Optional<T, TValue> ToOptional<T, TValue>(
+        this Iso<T, TValue> iso
+    )
+    {
+        return Optional<T, TValue>.Of(
+            getter: iso.Get,
+            setter: (_, value) => iso.Construct(value)
+        );
+    }
+
+    public static Lens<T, TValue> ToLens<T, TValue>(
+        this Iso<T, TValue> iso
+    )
+    {
+        return Lens<T, TValue>.Of(
+            getter: iso.Get,
+            setter: (_, value) => iso.Construct(value)
+        );
+    }
+
     public static Constructor<T, TValue> ToConstructor<T, TValue>(
         this Iso<T, TValue> iso
     )

@@ -692,6 +692,54 @@ public static class PrismExtensions
         return newSource;
     }
 
+    public static T Modify<T, TValue, TContext>(
+        this Prism<T, TValue> prism,
+        T source,
+        TContext context,
+        Func<T, TValue, TContext, Maybe<TValue>> modifier
+    )
+    {
+        var value = prism.Get(source);
+        if (value.IsNothing)
+        {
+            return source;
+        }
+
+        var newValue = modifier(source, value.Value, context);
+        if (newValue.IsNothing)
+        {
+            return source;
+        }
+
+        var newSource = prism.Construct(newValue.Value);
+
+        return newSource;
+    }
+
+    public static T Modify<T, TValue, TContext>(
+        this Prism<T, TValue> prism,
+        T source,
+        TContext context,
+        Func<TValue, TContext, Maybe<TValue>> modifier
+    )
+    {
+        var value = prism.Get(source);
+        if (value.IsNothing)
+        {
+            return source;
+        }
+
+        var newValue = modifier(value.Value, context);
+        if (newValue.IsNothing)
+        {
+            return source;
+        }
+
+        var newSource = prism.Construct(newValue.Value);
+
+        return newSource;
+    }
+
     public static OptionalGetter<T, TValue> ToOptionalGetter<T, TValue>(
         this Prism<T, TValue> prism
     )

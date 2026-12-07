@@ -457,6 +457,34 @@ public static class IsoExtensions
         return newSource;
     }
 
+    public static T Modify<T, TValue, TContext>(
+        this Iso<T, TValue> iso,
+        T source,
+        TContext context,
+        Func<T, TValue, TContext, TValue> modifier
+    )
+    {
+        var value = iso.Get(source);
+        var newValue = modifier(source, value, context);
+        var newSource = iso.Construct(newValue);
+
+        return newSource;
+    }
+
+    public static T Modify<T, TValue, TContext>(
+        this Iso<T, TValue> iso,
+        T source,
+        TContext context,
+        Func<TValue, TContext, TValue> modifier
+    )
+    {
+        var value = iso.Get(source);
+        var newValue = modifier(value, context);
+        var newSource = iso.Construct(newValue);
+
+        return newSource;
+    }
+
     public static OptionalGetter<T, TValue> ToOptionalGetter<T, TValue>(
         this Iso<T, TValue> iso
     )

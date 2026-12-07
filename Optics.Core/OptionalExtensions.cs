@@ -919,6 +919,54 @@ public static class OptionalExtensions
         return newSource;
     }
 
+    public static T Modify<T, TValue, TContext>(
+        this Optional<T, TValue> optional,
+        T source,
+        TContext context,
+        Func<T, TValue, TContext, Maybe<TValue>> modifier
+    )
+    {
+        var value = optional.Get(source);
+        if (value.IsNothing)
+        {
+            return source;
+        }
+
+        var newValue = modifier(source, value.Value, context);
+        if (newValue.IsNothing)
+        {
+            return source;
+        }
+
+        var newSource = optional.Set(source, newValue.Value);
+
+        return newSource;
+    }
+
+    public static T Modify<T, TValue, TContext>(
+        this Optional<T, TValue> optional,
+        T source,
+        TContext context,
+        Func<TValue, TContext, Maybe<TValue>> modifier
+    )
+    {
+        var value = optional.Get(source);
+        if (value.IsNothing)
+        {
+            return source;
+        }
+
+        var newValue = modifier(value.Value, context);
+        if (newValue.IsNothing)
+        {
+            return source;
+        }
+
+        var newSource = optional.Set(source, newValue.Value);
+
+        return newSource;
+    }
+
     public static OptionalGetter<T, TValue> ToOptionalGetter<T, TValue>(
         this Optional<T, TValue> optional
     )

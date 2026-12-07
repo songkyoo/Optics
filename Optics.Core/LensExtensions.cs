@@ -447,6 +447,34 @@ public static class LensExtensions
         return newSource;
     }
 
+    public static T Modify<T, TValue, TContext>(
+        this Lens<T, TValue> lens,
+        T source,
+        TContext context,
+        Func<T, TValue, TContext, TValue> modifier
+    )
+    {
+        var value = lens.Get(source);
+        var newValue = modifier(source, value, context);
+        var newSource = lens.Set(source, newValue);
+
+        return newSource;
+    }
+
+    public static T Modify<T, TValue, TContext>(
+        this Lens<T, TValue> lens,
+        T source,
+        TContext context,
+        Func<TValue, TContext, TValue> modifier
+    )
+    {
+        var value = lens.Get(source);
+        var newValue = modifier(value, context);
+        var newSource = lens.Set(source, newValue);
+
+        return newSource;
+    }
+
     public static OptionalGetter<T, TValue> ToOptionalGetter<T, TValue>(this Lens<T, TValue> lens)
     {
         return OptionalGetter<T, TValue>.Of(

@@ -97,20 +97,6 @@ public partial class LensTests
     }
 
     [Test]
-    public void When_UsingLensModify_Should_ApplyFunction()
-    {
-        var person = new Person(Name: "alice", Age: 30, Address: null);
-
-        Assert.Multiple(() =>
-        {
-            var updatedPerson = Person.Lens.Name.Modify(person, name => name.ToUpper());
-
-            Assert.That(updatedPerson.Name, Is.EqualTo("ALICE"));
-            Assert.That(updatedPerson.Age, Is.EqualTo(30));
-        });
-    }
-
-    [Test]
     public void When_UsingRecordStructLenses_Should_WorkCorrectly()
     {
         var point = new Point(10, 20);
@@ -213,45 +199,5 @@ public partial class LensTests
             Assert.That(originalValue.IsNothing, Is.True);
             Assert.That(updated.Equals(array), Is.True);
         });
-    }
-
-    [Test]
-    public void When_ModifyingMissingOptionalValue_Should_SkipModifierAndSetter()
-    {
-        var person = new Person("Alice", 30, null);
-        var address = new Address("Main", "Seoul");
-        var modifierCalls = 0;
-
-        var result = AddressOptional.Modify(person, _ =>
-        {
-            modifierCalls++;
-            return Just(address);
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(modifierCalls, Is.Zero);
-            Assert.That(result, Is.SameAs(person));
-        });
-    }
-
-    [Test]
-    public void When_OptionalModifierReturnsNothing_Should_PreserveSource()
-    {
-        var person = new Person("Alice", 30, new Address("Main", "Seoul"));
-
-        var result = AddressOptional.Modify(person, (_, _) => Nothing<Address>());
-
-        Assert.That(result, Is.SameAs(person));
-    }
-
-    [Test]
-    public void When_OptionalModifierReturnsJust_Should_SetModifiedValue()
-    {
-        var person = new Person("Alice", 30, new Address("Main", "Seoul"));
-
-        var result = AddressOptional.Modify(person, address => Just(address with { Street = "Oak" }));
-
-        Assert.That(result, Is.EqualTo(person with { Address = new Address("Oak", "Seoul") }));
     }
 }

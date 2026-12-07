@@ -431,6 +431,32 @@ public static class IsoExtensions
         );
     }
 
+    public static T Modify<T, TValue>(
+        this Iso<T, TValue> iso,
+        T source,
+        Func<T, TValue, TValue> modifier
+    )
+    {
+        var value = iso.Get(source);
+        var newValue = modifier(source, value);
+        var newSource = iso.Construct(newValue);
+
+        return newSource;
+    }
+
+    public static T Modify<T, TValue>(
+        this Iso<T, TValue> iso,
+        T source,
+        Func<TValue, TValue> modifier
+    )
+    {
+        var value = iso.Get(source);
+        var newValue = modifier(value);
+        var newSource = iso.Construct(newValue);
+
+        return newSource;
+    }
+
     public static OptionalGetter<T, TValue> ToOptionalGetter<T, TValue>(
         this Iso<T, TValue> iso
     )

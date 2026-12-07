@@ -26,6 +26,8 @@ public partial class LensTests
         public static partial class Lens;
     }
 
+    private sealed record CollectionSource<TCollection>(TCollection Items);
+
     private static readonly Optional<Person, Address> AddressOptional = Optional<Person, Address>.Of(
         optionalGetter: person => person.Address is { } address ? Just(address) : Nothing<Address>(),
         setter: (person, address) => person with { Address = address }
@@ -182,22 +184,119 @@ public partial class LensTests
 
     [TestCase(-1)]
     [TestCase(2)]
-    public void When_ImmutableArrayIndexIsOutOfRange_Should_ReturnNothingAndPreserveSource(int index)
+    public void When_ImmutableListIndexIsOutOfRange_Should_ReturnNothingAndPreserveSource(int index)
     {
-        var array = ImmutableArray.Create("first", "second");
-        var lens = Lens<ImmutableArray<string>, ImmutableArray<string>>.Of(
-            getter: value => value,
-            setter: (_, value) => value
+        var source = new CollectionSource<ImmutableList<string>>(ImmutableList.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableList<string>>, ImmutableList<string>>.Of(
+            getter: original => original.Items,
+            setter: (_, _) => throw new AssertionException("The outer setter was called for an invalid index.")
         );
         var item = lens.Index(index);
 
-        var originalValue = item.Get(array);
-        var updated = item.Set(array, "updated");
+        var originalValue = item.Get(source);
+        var updated = item.Set(source, "updated");
 
         Assert.Multiple(() =>
         {
             Assert.That(originalValue.IsNothing, Is.True);
-            Assert.That(updated.Equals(array), Is.True);
+            Assert.That(updated, Is.SameAs(source));
+        });
+    }
+
+    [TestCase(-1)]
+    [TestCase(2)]
+    public void When_ImmutableArrayIndexIsOutOfRange_Should_ReturnNothingAndPreserveSource(int index)
+    {
+        var source = new CollectionSource<ImmutableArray<string>>(ImmutableArray.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableArray<string>>, ImmutableArray<string>>.Of(
+            getter: original => original.Items,
+            setter: (_, _) => throw new AssertionException("The outer setter was called for an invalid index.")
+        );
+        var item = lens.Index(index);
+
+        var originalValue = item.Get(source);
+        var updated = item.Set(source, "updated");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(originalValue.IsNothing, Is.True);
+            Assert.That(updated, Is.SameAs(source));
+        });
+    }
+
+    [Test]
+    public void When_ImmutableListIndexOrThrowIsInRange_Should_ReadAndReplaceThatItem()
+    {
+        var source = new CollectionSource<ImmutableList<string>>(ImmutableList.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableList<string>>, ImmutableList<string>>.Of(
+            getter: original => original.Items,
+            setter: (original, items) => original with { Items = items }
+        );
+        var item = lens.IndexOrThrow(1);
+
+        var originalValue = item.Get(source);
+        var updated = item.Set(source, "updated");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(originalValue, Is.EqualTo("second"));
+            Assert.That(updated.Items, Is.EqualTo(new[] { "first", "updated" }));
+        });
+    }
+
+    [Test]
+    public void When_ImmutableArrayIndexOrThrowIsInRange_Should_ReadAndReplaceThatItem()
+    {
+        var source = new CollectionSource<ImmutableArray<string>>(ImmutableArray.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableArray<string>>, ImmutableArray<string>>.Of(
+            getter: original => original.Items,
+            setter: (original, items) => original with { Items = items }
+        );
+        var item = lens.IndexOrThrow(1);
+
+        var originalValue = item.Get(source);
+        var updated = item.Set(source, "updated");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(originalValue, Is.EqualTo("second"));
+            Assert.That(updated.Items, Is.EqualTo(new[] { "first", "updated" }));
+        });
+    }
+
+    [TestCase(-1)]
+    [TestCase(2)]
+    public void When_ImmutableListIndexOrThrowIsOutOfRange_Should_ThrowOnReadAndWrite(int index)
+    {
+        var source = new CollectionSource<ImmutableList<string>>(ImmutableList.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableList<string>>, ImmutableList<string>>.Of(
+            getter: original => original.Items,
+            setter: (_, _) => throw new AssertionException("The outer setter was called for an invalid index.")
+        );
+        var item = lens.IndexOrThrow(index);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => item.Get(source), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => item.Set(source, "updated"), Throws.TypeOf<ArgumentOutOfRangeException>());
+        });
+    }
+
+    [TestCase(-1)]
+    [TestCase(2)]
+    public void When_ImmutableArrayIndexOrThrowIsOutOfRange_Should_ThrowOnReadAndWrite(int index)
+    {
+        var source = new CollectionSource<ImmutableArray<string>>(ImmutableArray.Create("first", "second"));
+        var lens = Lens<CollectionSource<ImmutableArray<string>>, ImmutableArray<string>>.Of(
+            getter: original => original.Items,
+            setter: (_, _) => throw new AssertionException("The outer setter was called for an invalid index.")
+        );
+        var item = lens.IndexOrThrow(index);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => item.Get(source), Throws.TypeOf<IndexOutOfRangeException>());
+            Assert.That(() => item.Set(source, "updated"), Throws.TypeOf<ArgumentOutOfRangeException>());
         });
     }
 }

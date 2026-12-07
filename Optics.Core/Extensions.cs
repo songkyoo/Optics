@@ -36,10 +36,19 @@ public static class Extensions
         int index
     )
     {
-        return lens.At(
-            getter: static (list, index) => list.GetItem(index),
-            setter: static (list, index, value) => index.IsWithinBoundsOf(list) ? list.SetItem(index, value) : list,
-            index: index
+        return Optional<T, TValue>.Of(
+            optionalGetter: source => lens.Get(source).GetItem(index),
+            setter: (source, value) =>
+            {
+                var list = lens.Get(source);
+
+                if (!index.IsWithinBoundsOf(list))
+                {
+                    return source;
+                }
+
+                return lens.Set(source, list.SetItem(index, value));
+            }
         );
     }
 
@@ -48,11 +57,46 @@ public static class Extensions
         int index
     )
     {
-        return lens.At(
-            getter: static (array, index) => array.GetItem(index),
-            setter: static (array, index, value) => index.IsWithinBoundsOf(array) ? array.SetItem(index, value) : array,
-            index: index
+        return Optional<T, TValue>.Of(
+            optionalGetter: source => lens.Get(source).GetItem(index),
+            setter: (source, value) =>
+            {
+                var array = lens.Get(source);
+
+                if (!index.IsWithinBoundsOf(array))
+                {
+                    return source;
+                }
+
+                return lens.Set(source, array.SetItem(index, value));
+            }
         );
+    }
+
+    public static Lens<T, TValue> IndexOrThrow<T, TValue>(
+        this Lens<T, ImmutableList<TValue>> lens,
+        int index
+    )
+    {
+        var item = Lens<ImmutableList<TValue>, TValue>.Of(
+            getter: list => list[index],
+            setter: (list, value) => list.SetItem(index, value)
+        );
+
+        return lens.Compose(item);
+    }
+
+    public static Lens<T, TValue> IndexOrThrow<T, TValue>(
+        this Lens<T, ImmutableArray<TValue>> lens,
+        int index
+    )
+    {
+        var item = Lens<ImmutableArray<TValue>, TValue>.Of(
+            getter: array => array[index],
+            setter: (array, value) => array.SetItem(index, value)
+        );
+
+        return lens.Compose(item);
     }
 
     public static Optional<T, TIndexedValue> At<T, TValue, TIndex, TIndexedValue>(

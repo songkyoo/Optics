@@ -16,6 +16,11 @@ public partial class LensTests
         constructor: int.Parse
     );
 
+    private static readonly Optional<int, int> PositiveIntegerOptional = Optional<int, int>.Of(
+        optionalGetter: value => value > 0 ? Just(value) : Nothing<int>(),
+        setter: (_, value) => value
+    );
+
     private static readonly Optional<Maybe<string>, int> MaybeTextInteger = Optional<Maybe<string>, int>.Of(
         optionalGetter: source => source.IsJust ? IntegerPrism.Get(source.Value) : Nothing<int>(),
         setter: (_, value) => Just(value.ToString())
@@ -269,6 +274,54 @@ public partial class LensTests
             Assert.That(composed.Get("123"), Is.True);
             Assert.That(composed.Get("unknown"), Is.True);
             Assert.That(composed.Set("unknown", false), Is.EqualTo("-1"));
+        });
+    }
+
+    [TestCase("123", 123, 123, 123)]
+    [TestCase("NaN", -30, -2, -1)]
+    [TestCase("0", -10, -2, -1)]
+    public void When_ComposingPrismWithOptionalAndDefault_Should_UseDefaultWhenEitherReadIsMissing(
+        string source,
+        int expectedFromSourceProvider,
+        int expectedFromProvider,
+        int expectedFromValue
+    )
+    {
+        var fromSourceProvider = IntegerPrism.Compose(PositiveIntegerOptional, text => -10 * text.Length);
+        var fromProvider = IntegerPrism.Compose(PositiveIntegerOptional, () => -2);
+        var fromValue = IntegerPrism.Compose(PositiveIntegerOptional, defaultValue: -1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromSourceProvider.Get(source), Is.EqualTo(expectedFromSourceProvider));
+            Assert.That(fromProvider.Get(source), Is.EqualTo(expectedFromProvider));
+            Assert.That(fromValue.Get(source), Is.EqualTo(expectedFromValue));
+        });
+    }
+
+    [TestCase("123", "456")]
+    [TestCase("NaN", "NaN")]
+    [TestCase("0", "456")]
+    public void When_ComposingPrismWithOptionalAndDefault_Should_PreserveCompositionWrite(
+        string source,
+        string expected
+    )
+    {
+        var fromSourceProvider = IntegerPrism.Compose(
+            PositiveIntegerOptional,
+            _ => throw new InvalidOperationException("The default provider is for reads only.")
+        );
+        var fromProvider = IntegerPrism.Compose(
+            PositiveIntegerOptional,
+            () => throw new InvalidOperationException("The default provider is for reads only.")
+        );
+        var fromValue = IntegerPrism.Compose(PositiveIntegerOptional, defaultValue: -1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromSourceProvider.Set(source, 456), Is.EqualTo(expected));
+            Assert.That(fromProvider.Set(source, 456), Is.EqualTo(expected));
+            Assert.That(fromValue.Set(source, 456), Is.EqualTo(expected));
         });
     }
 

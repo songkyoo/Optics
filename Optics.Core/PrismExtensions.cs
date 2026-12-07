@@ -323,6 +323,33 @@ public static class PrismExtensions
         );
     }
 
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Optional<TValue1, TValue2> optional,
+        Func<T, TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Optional<TValue1, TValue2> optional,
+        Func<TValue2> getDefaultValue
+    )
+    {
+        return prism.Compose(optional).ToLens(getDefaultValue);
+    }
+
+    public static Lens<T, TValue2> Compose<T, TValue1, TValue2>(
+        this Prism<T, TValue1> prism,
+        Optional<TValue1, TValue2> optional,
+        TValue2 defaultValue
+    )
+    {
+        return prism.Compose(optional).ToLens(defaultValue);
+    }
+
     public static Optional<T, TValue2> Compose<T, TValue1, TValue2>(
         this Prism<T, TValue1> prism,
         Optional<Maybe<TValue1>, TValue2> optional

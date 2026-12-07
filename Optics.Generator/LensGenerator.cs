@@ -1,6 +1,5 @@
 using Microsoft.CodeAnalysis;
 
-using static Macaron.Optics.Generator.SourceGenerationHelper;
 using static Macaron.Optics.Generator.OpticsKind;
 
 namespace Macaron.Optics.Generator;
@@ -14,11 +13,9 @@ public class LensGenerator : IIncrementalGenerator
         var analysisResultProvider = context
             .SyntaxProvider
             .CreateSyntaxProvider(
-                predicate: static (syntaxNode, _) => IsOfInvocationCandidate(syntaxNode),
-                transform: static (generatorSyntaxContext, cancellationToken) => GetTypeAnalysisContext(
-                    generatorSyntaxContext,
-                    cancellationToken
-                )
+                predicate: static (syntaxNode, _) => OfInvocationAnalyzer.IsCandidate(syntaxNode),
+                transform: static (generatorSyntaxContext, cancellationToken) =>
+                    OfInvocationAnalyzer.Analyze(generatorSyntaxContext, cancellationToken)
             )
             .Where(static result => result is not null)
             .Select(static (result, _) => result!);
@@ -38,10 +35,9 @@ public class LensGenerator : IIncrementalGenerator
             .Where(static result => result is AnalysisResult<TypeContext>.Success)
             .Select(static (result, _) => ((AnalysisResult<TypeContext>.Success)result).Context)
             .Collect()
-            .Select(static (typeAnalysisContexts, cancellationToken) => CreateOfGenerationModel(
-                typeAnalysisContexts,
-                cancellationToken
-            ))
+            .Select(static (typeAnalysisContexts, cancellationToken) =>
+                GenerationModelFactory.CreateOfGenerationModel(typeAnalysisContexts, cancellationToken)
+            )
             .WithComparer(OfGenerationModelComparer.Instance);
 
         // Lens 타입

@@ -1,232 +1,17 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFacts;
 using static Microsoft.CodeAnalysis.SymbolDisplayFormat;
 using static Microsoft.CodeAnalysis.SymbolDisplayMiscellaneousOptions;
-using static Macaron.Optics.Generator.DiagnosticDescriptors;
 using static Macaron.Optics.Generator.OpticsKind;
 
 namespace Macaron.Optics.Generator;
 
-internal static class SourceGenerationHelper
+internal static class GenerationModelFactory
 {
     #region Methods
-    public static bool IsOfInvocationCandidate(SyntaxNode syntaxNode)
-    {
-        if (syntaxNode is not InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 } invocationExpressionSyntax)
-        {
-            return false;
-        }
-
-        return invocationExpressionSyntax.Expression switch
-        {
-            GenericNameSyntax
-            {
-                Identifier.ValueText: "Of",
-                TypeArgumentList.Arguments.Count: 1,
-            } => true,
-            MemberAccessExpressionSyntax
-            {
-                Name: GenericNameSyntax
-                {
-                    Identifier.ValueText: "Of",
-                    TypeArgumentList.Arguments.Count: 1,
-                },
-            } => true,
-            _ => false,
-        };
-    }
-
-    public static AnalysisResult<TypeContext>? GetTypeAnalysisContext(
-        GeneratorSyntaxContext generatorSyntaxContext,
-        CancellationToken cancellationToken
-    )
-    {
-        var expressionSyntax = (InvocationExpressionSyntax)generatorSyntaxContext.Node;
-        var genericNameSyntax = GetGenericNameFromInvocation(expressionSyntax);
-        var symbol = generatorSyntaxContext.SemanticModel.GetSymbolInfo(expressionSyntax, cancellationToken).Symbol;
-
-        if (symbol is not IMethodSymbol
-            {
-                IsStatic: true,
-                Name: "Of",
-                Arity: 1,
-                Parameters.Length: 0,
-            } methodSymbol
-        )
-        {
-            return null;
-        }
-
-        var typeArgumentList = genericNameSyntax.TypeArgumentList;
-
-        if (typeArgumentList.Arguments is not [{ } typeArgument]
-            || methodSymbol.TypeArguments is not [INamedTypeSymbol typeSymbol]
-        )
-        {
-            return null;
-        }
-
-        const int lensOfType = 1;
-        const int optionalOfType = 2;
-
-        var type = methodSymbol.ContainingType is
-            {
-                Arity: 0,
-                ContainingType: null,
-                ContainingNamespace:
-                {
-                    Name: "Optics",
-                    ContainingNamespace:
-                    {
-                        Name: "Macaron",
-                        ContainingNamespace.IsGlobalNamespace: true,
-                    },
-                },
-                Name: var containingTypeName,
-            }
-            ? containingTypeName switch
-            {
-                "Lens" => lensOfType,
-                "Optional" => optionalOfType,
-                _ => 0,
-            }
-            : 0;
-
-        if (type == 0)
-        {
-            return null;
-        }
-
-        // Nullable한 형식은 지원하지 않는다.
-        if (IsNullableType(typeSymbol))
-        {
-            return new AnalysisResult<TypeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsTargetTypeCannotBeNullableRule,
-                location: typeArgument.GetLocation(),
-                messageArgs: [typeArgument]
-            ));
-        }
-
-        // with 문을 지원하는 형식만 사용한다.
-        if (typeSymbol is { IsRecord: false, TypeKind: not TypeKind.Struct })
-        {
-            return new AnalysisResult<TypeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsTargetTypeMustSupportWithExpressionRule,
-                location: typeArgument.GetLocation(),
-                messageArgs: [typeArgument]
-            ));
-        }
-
-        var typeContext = type switch
-        {
-            lensOfType => new TypeContext(Kind: Lens, Symbol: typeSymbol),
-            optionalOfType => new TypeContext(Kind: Optional, Symbol: typeSymbol),
-            _ => throw new InvalidOperationException($"Invalid type: {type}"),
-        };
-
-        return new AnalysisResult<TypeContext>.Success(typeContext);
-
-        #region Local Functions
-        static GenericNameSyntax GetGenericNameFromInvocation(
-            InvocationExpressionSyntax invocationExpressionSyntax
-        )
-        {
-            return invocationExpressionSyntax.Expression switch
-            {
-                MemberAccessExpressionSyntax { Name: GenericNameSyntax genericName } => genericName,
-                GenericNameSyntax genericName => genericName,
-                _ => throw new InvalidOperationException("Invocation is not a valid Of<T>() candidate"),
-            };
-        }
-        #endregion
-    }
-
-    public static AnalysisResult<AttributeContext>? GetAttributeContext(
-        GeneratorAttributeSyntaxContext context,
-        OpticsKind kind,
-        CancellationToken cancellationToken
-    )
-    {
-        if (context.Attributes.Length != 1)
-        {
-            return null;
-        }
-
-        if (context.TargetSymbol is not INamedTypeSymbol containingTypeSymbol)
-        {
-            return null;
-        }
-
-        var attribute = context.Attributes[0];
-        var location = attribute.ApplicationSyntaxReference?
-            .GetSyntax(cancellationToken)
-            .GetLocation();
-
-        if (!containingTypeSymbol.IsStatic)
-        {
-            return new AnalysisResult<AttributeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsAttributeMustBeOnStaticClassRule,
-                location,
-                messageArgs: [containingTypeSymbol]
-            ));
-        }
-
-        if (attribute.ConstructorArguments is [{ Value: IErrorTypeSymbol }])
-        {
-            return null;
-        }
-
-        var typeSymbol = attribute.ConstructorArguments is [{ Value: INamedTypeSymbol symbolArgument }]
-            ? symbolArgument
-            : containingTypeSymbol.ContainingType;
-
-        if (typeSymbol is null)
-        {
-            return new AnalysisResult<AttributeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsAttributeTargetMustBeSpecifiedRule,
-                location,
-                messageArgs: [containingTypeSymbol]
-            ));
-        }
-
-        if (IsNullableType(typeSymbol))
-        {
-            return new AnalysisResult<AttributeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsTargetTypeCannotBeNullableRule,
-                location,
-                messageArgs: [typeSymbol]
-            ));
-        }
-
-        if (typeSymbol is { IsRecord: false, TypeKind: not TypeKind.Struct })
-        {
-            return new AnalysisResult<AttributeContext>.Failure(Diagnostic.Create(
-                descriptor: OpticsAttributeTargetMustSupportWithExpressionRule,
-                location,
-                messageArgs: [typeSymbol]
-            ));
-        }
-
-        var attributeContext = kind switch
-        {
-            Lens => (AttributeContext)new LensOfAttributeContext(
-                ContainingTypeSymbol: containingTypeSymbol,
-                TypeSymbol: typeSymbol
-            ),
-            Optional => new OptionalOfAttributeContext(
-                ContainingTypeSymbol: containingTypeSymbol,
-                TypeSymbol: typeSymbol
-            ),
-            _ => throw new InvalidOperationException($"Invalid optics kind: {kind}"),
-        };
-
-        return new AnalysisResult<AttributeContext>.Success(attributeContext);
-    }
-
     public static OfGenerationModel CreateOfGenerationModel(
         ImmutableArray<TypeContext> typeContexts,
         CancellationToken cancellationToken
@@ -390,12 +175,6 @@ internal static class SourceGenerationHelper
         }
 
         #endregion
-    }
-
-    private static bool IsNullableType(INamedTypeSymbol typeSymbol)
-    {
-        return typeSymbol.NullableAnnotation == NullableAnnotation.Annotated
-            || typeSymbol.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
     }
 
     private static TypeGenerationModel CreateTypeGenerationModel(

@@ -1,7 +1,5 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-using static Macaron.Optics.Generator.SourceGenerationHelper;
 using static Macaron.Optics.Generator.OpticsKind;
 
 namespace Macaron.Optics.Generator;
@@ -21,12 +19,9 @@ public class LensOfGenerator : IIncrementalGenerator
             .SyntaxProvider
             .ForAttributeWithMetadataName(
                 fullyQualifiedMetadataName: LensOfAttributeMetadataName,
-                predicate: static (syntaxNode, _) => syntaxNode is ClassDeclarationSyntax,
-                transform: static (generatorAttributeSyntaxContext, cancellationToken) => GetAttributeContext(
-                    generatorAttributeSyntaxContext,
-                    kind: Lens,
-                    cancellationToken
-                )
+                predicate: static (syntaxNode, _) => OpticsAttributeAnalyzer.IsCandidate(syntaxNode),
+                transform: static (generatorAttributeSyntaxContext, cancellationToken) =>
+                    OpticsAttributeAnalyzer.Analyze(generatorAttributeSyntaxContext, kind: Lens, cancellationToken)
             )
             .Where(static result => result is not null)
             .Select(static (result, _) => result!);
@@ -34,12 +29,9 @@ public class LensOfGenerator : IIncrementalGenerator
             .SyntaxProvider
             .ForAttributeWithMetadataName(
                 fullyQualifiedMetadataName: OptionalOfAttributeMetadataName,
-                predicate: static (syntaxNode, _) => syntaxNode is ClassDeclarationSyntax,
-                transform: static (generatorAttributeSyntaxContext, cancellationToken) => GetAttributeContext(
-                    generatorAttributeSyntaxContext,
-                    kind: Optional,
-                    cancellationToken
-                )
+                predicate: static (syntaxNode, _) => OpticsAttributeAnalyzer.IsCandidate(syntaxNode),
+                transform: static (generatorAttributeSyntaxContext, cancellationToken) =>
+                    OpticsAttributeAnalyzer.Analyze(generatorAttributeSyntaxContext, kind: Optional, cancellationToken)
             )
             .Where(static result => result is not null)
             .Select(static (result, _) => result!);
@@ -57,10 +49,9 @@ public class LensOfGenerator : IIncrementalGenerator
                 .Where(static result => result is AnalysisResult<AttributeContext>.Success)
                 .Select(static (result, _) => ((AnalysisResult<AttributeContext>.Success)result).Context);
             var generationModelProvider = attributeContextProvider
-                .Select(static (attributeContext, cancellationToken) => CreateAttributeGenerationModel(
-                    attributeContext,
-                    cancellationToken
-                ))
+                .Select(static (attributeContext, cancellationToken) =>
+                    GenerationModelFactory.CreateAttributeGenerationModel(attributeContext, cancellationToken)
+                )
                 .WithComparer(AttributeGenerationModelComparer.Instance);
             var diagnosticProvider = analysisResultProvider
                 .Where(static result => result is AnalysisResult<AttributeContext>.Failure)

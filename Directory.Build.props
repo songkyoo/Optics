@@ -1,9 +1,9 @@
 <Project>
 
   <PropertyGroup>
-    <OpticsVersion>1.1.0</OpticsVersion>
-    <OpticsCoreVersion>1.1.0</OpticsCoreVersion>
-    <OpticsGeneratorVersion>1.1.0</OpticsGeneratorVersion>
+    <OpticsVersion>1.2.0</OpticsVersion>
+    <OpticsCoreVersion>1.2.0</OpticsCoreVersion>
+    <OpticsGeneratorVersion>1.2.0</OpticsGeneratorVersion>
   </PropertyGroup>
 
 </Project>

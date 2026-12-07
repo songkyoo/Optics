@@ -74,7 +74,7 @@ public class LensOfGenerator : IIncrementalGenerator
             );
             context.RegisterSourceOutput(
                 source: generationModelProvider,
-                action: static (sourceProductionContext, generationModel) => AddSource(
+                action: static (sourceProductionContext, generationModel) => OpticsSourceEmitter.AddAttributeSource(
                     sourceProductionContext,
                     generationModel
                 )

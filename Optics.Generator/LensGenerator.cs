@@ -52,9 +52,9 @@ public class LensGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(
             source: lensTypeProvider,
-            action: static (sourceProductionContext, typeModel) => AddSource(
+            action: static (sourceProductionContext, typeModel) => OpticsSourceEmitter.AddOfSource(
                 sourceProductionContext,
-                lensOfTypeName: "LensOf",
+                ofTypeName: "LensOf",
                 typeModel,
                 kind: Lens
             )
@@ -68,9 +68,9 @@ public class LensGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(
             source: optionalTypeProvider,
-            action: static (sourceProductionContext, typeModel) => AddSource(
+            action: static (sourceProductionContext, typeModel) => OpticsSourceEmitter.AddOfSource(
                 sourceProductionContext,
-                lensOfTypeName: "OptionalOf",
+                ofTypeName: "OptionalOf",
                 typeModel,
                 kind: Optional
             )

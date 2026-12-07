@@ -34,6 +34,7 @@ internal static class GenerationModelEquality
         }
 
         if (!string.Equals(x.FullyQualifiedName, y.FullyQualifiedName, comparisonType: Ordinal)
+            || !string.Equals(x.AssemblyIdentity, y.AssemblyIdentity, comparisonType: Ordinal)
             || x.Members.Length != y.Members.Length
         )
         {
@@ -82,6 +83,7 @@ internal static class GenerationModelEquality
     public static int AddTypeHashCode(int hash, TypeGenerationModel type)
     {
         hash = AddHashCode(hash, type.FullyQualifiedName);
+        hash = AddHashCode(hash, type.AssemblyIdentity);
 
         foreach (var member in type.Members)
         {

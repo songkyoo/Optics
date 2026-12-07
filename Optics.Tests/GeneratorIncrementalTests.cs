@@ -291,6 +291,76 @@ public class GeneratorIncrementalTests
     }
 
     [Test]
+    public void LensGenerator_When_TargetAssemblyVersionChanges_Should_UpdateHintNames()
+    {
+        const string sourceCode =
+            """
+            using Macaron.Optics;
+            using Models;
+
+            public static class Usage
+            {
+                public static void Use()
+                {
+                    _ = Lens.Of<Person>();
+                    _ = Optional.Of<Person>();
+                }
+            }
+            """;
+        var originalReference = CreateTargetReference("1.0.0.0");
+        var updatedReference = CreateTargetReference("2.0.0.0");
+        var compilation = CreateCompilation(CSharpSyntaxTree.ParseText(sourceCode)).AddReferences(originalReference);
+        var updatedCompilation = compilation.ReplaceReference(originalReference, updatedReference);
+
+        var driver = CSharpGeneratorDriver.Create(new LensGenerator()).RunGenerators(compilation);
+        var originalResult = driver.GetRunResult().Results.Single();
+        var updatedResult = driver.RunGenerators(updatedCompilation).GetRunResult().Results.Single();
+        var originalHintNames = originalResult.GeneratedSources.Select(static source => source.HintName);
+        var updatedHintNames = updatedResult.GeneratedSources.Select(static source => source.HintName);
+        var originalText = originalResult.GeneratedSources.Select(static source => source.SourceText.ToString());
+        var updatedText = updatedResult.GeneratedSources.Select(static source => source.SourceText.ToString());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(originalResult.Diagnostics, Is.Empty);
+            Assert.That(updatedResult.Diagnostics, Is.Empty);
+            Assert.That(
+                originalHintNames,
+                Is.EqualTo(new[]
+                {
+                    "LensOfExtensions.Person_0.4c29f512.g.cs",
+                    "OptionalOfExtensions.Person_0.4c29f512.g.cs",
+                })
+            );
+            Assert.That(
+                updatedHintNames,
+                Is.EqualTo(new[]
+                {
+                    "LensOfExtensions.Person_0.0516cd91.g.cs",
+                    "OptionalOfExtensions.Person_0.0516cd91.g.cs",
+                })
+            );
+            Assert.That(updatedText, Is.EqualTo(originalText));
+        });
+
+        static MetadataReference CreateTargetReference(string version)
+        {
+            var targetCode =
+                $$"""
+                [assembly: System.Reflection.AssemblyVersion("{{version}}")]
+
+                namespace Models;
+
+                public record Person(string Name);
+                """;
+            var targetCompilation = CreateCompilation(CSharpSyntaxTree.ParseText(targetCode))
+                .WithAssemblyName("Optics.Models");
+
+            return targetCompilation.ToMetadataReference();
+        }
+    }
+
+    [Test]
     public void LensOfGenerator_When_UnrelatedClassIsAdded_Should_CacheOutput()
     {
         const string sourceCode =

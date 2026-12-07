@@ -9,6 +9,48 @@ namespace Macaron.Optics.Tests;
 public class LensOfGeneratorTests
 {
     [Test]
+    public void When_AttributesAreApplied_Should_UseAttributedTypeIdentityForHintNames()
+    {
+        const string sourceCode =
+            """
+            using Macaron.Optics;
+
+            [assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
+
+            namespace Models;
+
+            public record Person(string Name);
+
+            [LensOf(typeof(Person))]
+            public static partial class PersonLenses
+            {
+            }
+
+            [OptionalOf(typeof(Person))]
+            public static partial class PersonOptionals
+            {
+            }
+            """;
+
+        var (diagnostics, sources) = RunGenerator<LensOfGenerator>(sourceCode);
+        var errors = diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        var hintNames = sources.Select(static source => source.HintName);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(errors, Is.Empty);
+            Assert.That(
+                hintNames,
+                Is.EqualTo(new[]
+                {
+                    "PersonLenses_0.cf9f7974.g.cs",
+                    "PersonOptionals_0.bdbbbcd9.g.cs",
+                })
+            );
+        });
+    }
+
+    [Test]
     public void When_LensOfAttributeWithoutTypeArgument_Should_UseContainingType()
     {
         AssertGeneratedCode<LensOfGenerator>(

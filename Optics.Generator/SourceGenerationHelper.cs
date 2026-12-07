@@ -1,9 +1,7 @@
 using System.Collections.Immutable;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFacts;
 using static Microsoft.CodeAnalysis.SymbolDisplayFormat;
@@ -15,14 +13,6 @@ namespace Macaron.Optics.Generator;
 
 internal static class SourceGenerationHelper
 {
-    #region Constants
-    private const string LensOfTypeString = "global::Macaron.Optics.Lens";
-    private const string OptionalOfTypeString = "global::Macaron.Optics.Optional";
-    private const string MaybeTypeString = "global::Macaron.Functional.Maybe";
-
-    private const string Indent = "    ";
-    #endregion
-
     #region Methods
     public static bool IsOfInvocationCandidate(SyntaxNode syntaxNode)
     {
@@ -311,7 +301,11 @@ internal static class SourceGenerationHelper
 
             if (!typeGenerationModels.TryGetValue(typeSymbol, out var typeModel))
             {
-                typeModel = CreateTypeGenerationModel(typeSymbol, cancellationToken);
+                typeModel = CreateTypeGenerationModel(
+                    typeSymbol,
+                    cancellationToken,
+                    assemblyIdentity: typeSymbol.ContainingAssembly?.ToString()
+                );
                 typeGenerationModels.Add(typeSymbol, typeModel);
             }
 
@@ -366,7 +360,7 @@ internal static class SourceGenerationHelper
                 ? null
                 : containingTypeSymbol.ContainingNamespace.ToDisplayString(),
             TypeDeclarations: typeDeclarations.MoveToImmutable(),
-            HintName: GetHintName(containingTypeSymbol),
+            HintName: HintNameFactory.Create(containingTypeSymbol),
             TargetType: CreateTypeGenerationModel(typeSymbol, cancellationToken)
         );
 
@@ -398,269 +392,6 @@ internal static class SourceGenerationHelper
         #endregion
     }
 
-    public static void AddSource(
-        SourceProductionContext sourceProductionContext,
-        string lensOfTypeName,
-        TypeGenerationModel typeModel,
-        OpticsKind kind
-    )
-    {
-        var cancellationToken = sourceProductionContext.CancellationToken;
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (typeModel.Members.IsDefaultOrEmpty)
-        {
-            return;
-        }
-
-        var stringBuilder = CreateStringBuilderWithFileHeader();
-        var typeIndent = Indent;
-        var memberIndent = $"{typeIndent}{Indent}";
-        var bodyIndent = $"{memberIndent}{Indent}";
-
-        // begin namespace
-        stringBuilder.AppendLine($"namespace Macaron.Optics");
-        stringBuilder.AppendLine($"{{");
-
-        // begin extension methods
-        stringBuilder.AppendLine($"{typeIndent}internal static partial class {lensOfTypeName}Extensions");
-        stringBuilder.AppendLine($"{typeIndent}{{");
-
-        var fullyQualifiedName = typeModel.FullyQualifiedName;
-
-        for (var i = 0; i < typeModel.Members.Length; ++i)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var member = typeModel.Members[i];
-            var opticType = GetOpticType(typeModel, member, kind);
-
-            stringBuilder.AppendLine($"{memberIndent}public static {opticType} {member.Name}(");
-            stringBuilder.AppendLine($"{bodyIndent}this {lensOfTypeName}<{fullyQualifiedName}> {char.ToLower(lensOfTypeName[0])}{lensOfTypeName[1..]}");
-            stringBuilder.AppendLine($"{memberIndent})");
-            stringBuilder.AppendLine($"{memberIndent}{{");
-
-            stringBuilder.Append($"{bodyIndent}return ");
-            AppendFactoryCall(stringBuilder, typeModel, member, kind, bodyIndent);
-
-            stringBuilder.AppendLine($"{memberIndent}}}");
-
-            if (i < typeModel.Members.Length - 1)
-            {
-                stringBuilder.AppendLine();
-            }
-        }
-
-        // end extension methods
-        stringBuilder.AppendLine($"{typeIndent}}}");
-
-        // end namespace
-        stringBuilder.AppendLine($"}}");
-
-        var hintName = GetHintName(typeModel.Name, typeModel.Arity, fullyQualifiedName);
-
-        sourceProductionContext.AddSource(
-            hintName: $"{lensOfTypeName}Extensions.{hintName}",
-            sourceText: SourceText.From(stringBuilder.ToString(), Encoding.UTF8)
-        );
-    }
-
-    public static void AddSource(
-        SourceProductionContext sourceProductionContext,
-        AttributeGenerationModel generationModel
-    )
-    {
-        var cancellationToken = sourceProductionContext.CancellationToken;
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var typeModel = generationModel.TargetType;
-
-        if (typeModel.Members.IsDefaultOrEmpty)
-        {
-            return;
-        }
-
-        var stringBuilder = CreateStringBuilderWithFileHeader();
-
-        // begin namespace
-        var hasNamespace = generationModel.NamespaceName is not null;
-
-        if (hasNamespace)
-        {
-            stringBuilder.AppendLine($"namespace {generationModel.NamespaceName}");
-            stringBuilder.AppendLine($"{{");
-        }
-
-        var depthSpacerText = hasNamespace ? Indent : "";
-
-        // begin containing types
-        foreach (var typeDeclaration in generationModel.TypeDeclarations)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            stringBuilder.AppendLine($"{depthSpacerText}{typeDeclaration}");
-            stringBuilder.AppendLine($"{depthSpacerText}{{");
-
-            depthSpacerText += Indent;
-        }
-
-        // write members
-        for (var i = 0; i < typeModel.Members.Length; ++i)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var member = typeModel.Members[i];
-            var opticType = GetOpticType(typeModel, member, generationModel.Kind);
-
-            stringBuilder.Append($"{depthSpacerText}public static readonly {opticType} {member.Name} = ");
-            AppendFactoryCall(
-                stringBuilder,
-                typeModel,
-                member,
-                generationModel.Kind,
-                depthSpacerText
-            );
-
-            if (i < typeModel.Members.Length - 1)
-            {
-                stringBuilder.AppendLine();
-            }
-        }
-
-        // end containing types
-        for (var i = 0; i < generationModel.TypeDeclarations.Length; ++i)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            depthSpacerText = depthSpacerText[..^Indent.Length];
-            stringBuilder.AppendLine($"{depthSpacerText}}}");
-        }
-
-        // end namespace
-        if (hasNamespace)
-        {
-            stringBuilder.AppendLine($"}}");
-        }
-
-        sourceProductionContext.AddSource(
-            hintName: generationModel.HintName,
-            sourceText: SourceText.From(stringBuilder.ToString(), Encoding.UTF8)
-        );
-    }
-
-    private static string GetOpticType(
-        TypeGenerationModel typeModel,
-        MemberGenerationModel member,
-        OpticsKind kind
-    )
-    {
-        return (kind, member.IsNullable) switch
-        {
-            (Lens, false) => $"{LensOfTypeString}<{typeModel.FullyQualifiedName}, {member.TypeName}>",
-            (Lens, true) => $"{LensOfTypeString}<{typeModel.FullyQualifiedName}, {MaybeTypeString}<{member.TypeName}>>",
-            (Optional, false) => $"{OptionalOfTypeString}<{MaybeTypeString}<{typeModel.FullyQualifiedName}>, {member.TypeName}>",
-            (Optional, true) => $"{LensOfTypeString}<{MaybeTypeString}<{typeModel.FullyQualifiedName}>, {MaybeTypeString}<{member.TypeName}>>",
-            _ => throw new InvalidOperationException($"Invalid optics kind: {kind}"),
-        };
-    }
-
-    private static void AppendFactoryCall(
-        StringBuilder stringBuilder,
-        TypeGenerationModel typeModel,
-        MemberGenerationModel member,
-        OpticsKind kind,
-        string indentation
-    )
-    {
-        stringBuilder.AppendLine($"{GetOpticType(typeModel, member, kind)}.Of(");
-
-        switch (kind, member.IsNullable)
-        {
-            case (Lens, false):
-            {
-                stringBuilder.AppendLine($"{indentation}{Indent}getter: static source => source.{member.Name},");
-                stringBuilder.AppendLine($"{indentation}{Indent}setter: static (source, value) => source with");
-                stringBuilder.AppendLine($"{indentation}{Indent}{{");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}{member.Name} = value,");
-                stringBuilder.AppendLine($"{indentation}{Indent}}}");
-
-                break;
-            }
-            case (Lens, true):
-            {
-                stringBuilder.AppendLine($"{indentation}{Indent}getter: static source => source is {{ {member.Name}: {{ }} value }}");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}? {MaybeTypeString}.Just(value)");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}: {MaybeTypeString}.Nothing<{member.TypeName}>(),");
-                stringBuilder.AppendLine($"{indentation}{Indent}setter: static (source, value) => source with");
-                stringBuilder.AppendLine($"{indentation}{Indent}{{");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}{member.Name} = value is {{ IsJust: true, Value: var value2 }} ? value2 : null,");
-                stringBuilder.AppendLine($"{indentation}{Indent}}}");
-
-                break;
-            }
-            case (Optional, false):
-            {
-                stringBuilder.AppendLine($"{indentation}{Indent}optionalGetter: static source => source.IsJust");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}? {MaybeTypeString}.Just(source.Value.{member.Name})");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}: {MaybeTypeString}.Nothing<{member.TypeName}>(),");
-                AppendOptionalSetter(
-                    stringBuilder,
-                    typeModel,
-                    member,
-                    isNullable: false,
-                    indentation: $"{indentation}{Indent}"
-                );
-
-                break;
-            }
-            case (Optional, true):
-            {
-                stringBuilder.AppendLine($"{indentation}{Indent}getter: static source => source is {{ IsJust: true, Value: {{ }} value }}");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}? value.{member.Name} is {{ }} value2");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}{Indent}? {MaybeTypeString}.Just(value2)");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}{Indent}: {MaybeTypeString}.Nothing<{member.TypeName}>()");
-                stringBuilder.AppendLine($"{indentation}{Indent}{Indent}: {MaybeTypeString}.Nothing<{member.TypeName}>(),");
-                AppendOptionalSetter(
-                    stringBuilder,
-                    typeModel,
-                    member,
-                    isNullable: true,
-                    indentation: $"{indentation}{Indent}"
-                );
-
-                break;
-            }
-            default:
-                throw new InvalidOperationException($"Invalid optics kind: {kind}");
-        }
-
-        stringBuilder.AppendLine($"{indentation});");
-
-        #region Local Functions
-        static void AppendOptionalSetter(
-            StringBuilder stringBuilder,
-            TypeGenerationModel typeModel,
-            MemberGenerationModel member,
-            bool isNullable,
-            string indentation
-        )
-        {
-            var valueExpression = isNullable
-                ? "value is { IsJust: true, Value: var value2 } ? value2 : null"
-                : "value";
-
-            stringBuilder.AppendLine($"{indentation}setter: static (source, value) => source.IsJust");
-            stringBuilder.AppendLine($"{indentation}{Indent}? {MaybeTypeString}.Just(source.Value with");
-            stringBuilder.AppendLine($"{indentation}{Indent}{{");
-            stringBuilder.AppendLine($"{indentation}{Indent}{Indent}{member.Name} = {valueExpression},");
-            stringBuilder.AppendLine($"{indentation}{Indent}}})");
-            stringBuilder.AppendLine($"{indentation}{Indent}: {MaybeTypeString}.Nothing<{typeModel.FullyQualifiedName}>()");
-        }
-        #endregion
-    }
-
     private static bool IsNullableType(INamedTypeSymbol typeSymbol)
     {
         return typeSymbol.NullableAnnotation == NullableAnnotation.Annotated
@@ -669,7 +400,8 @@ internal static class SourceGenerationHelper
 
     private static TypeGenerationModel CreateTypeGenerationModel(
         INamedTypeSymbol typeSymbol,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string? assemblyIdentity = null
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -704,7 +436,10 @@ internal static class SourceGenerationHelper
             Arity: typeSymbol.Arity,
             FullyQualifiedName: typeSymbol.ToDisplayString(FullyQualifiedFormat),
             Members: builder.ToImmutable()
-        );
+        )
+        {
+            AssemblyIdentity = assemblyIdentity,
+        };
 
         #region Local Functions
         static string GetMemberTypeName(ISymbol symbol, bool isNullable)
@@ -772,47 +507,6 @@ internal static class SourceGenerationHelper
             IsStatic: false,
             IsReadOnly: false,
         };
-    }
-
-    private static StringBuilder CreateStringBuilderWithFileHeader()
-    {
-        var stringBuilder = new StringBuilder();
-
-        stringBuilder.AppendLine("// <auto-generated />");
-        stringBuilder.AppendLine("#nullable enable");
-        stringBuilder.AppendLine();
-
-        return stringBuilder;
-    }
-
-    private static uint GetStableHash(string value)
-    {
-        const uint fnvPrime = 16777619;
-        const uint offsetBasis = 2166136261;
-
-        var hash = offsetBasis;
-
-        foreach (var b in Encoding.UTF8.GetBytes(value))
-        {
-            hash ^= b;
-            hash *= fnvPrime;
-        }
-
-        return hash;
-    }
-
-    private static string GetHintName(INamedTypeSymbol typeSymbol)
-    {
-        return GetHintName(
-            typeSymbol.Name,
-            typeSymbol.Arity,
-            typeSymbol.ToDisplayString(FullyQualifiedFormat)
-        );
-    }
-
-    private static string GetHintName(string name, int arity, string fullyQualifiedName)
-    {
-        return $"{name}_{arity}.{GetStableHash(fullyQualifiedName):x8}.g.cs";
     }
 
     private static string GetEscapedKeyword(string keyword)

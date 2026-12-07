@@ -4,5 +4,6 @@ namespace Macaron.Optics.Generator;
 
 internal sealed record TypeContext(
     OpticsKind Kind,
-    INamedTypeSymbol Symbol
+    INamedTypeSymbol Symbol,
+    MemberLookupScope LookupScope
 );

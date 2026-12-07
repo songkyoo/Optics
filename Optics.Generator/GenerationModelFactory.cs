@@ -35,6 +35,7 @@ internal static class GenerationModelFactory
                 {
                     AppendTypeGenerationModel(
                         symbol,
+                        typeContext.LookupScope,
                         builder: lensTypes,
                         visitedLensTypes,
                         typeGenerationModels,
@@ -47,6 +48,7 @@ internal static class GenerationModelFactory
                 {
                     AppendTypeGenerationModel(
                         symbol,
+                        typeContext.LookupScope,
                         builder: optionalTypes,
                         visitedOptionalTypes,
                         typeGenerationModels,
@@ -73,6 +75,7 @@ internal static class GenerationModelFactory
         #region Local Functions
         static void AppendTypeGenerationModel(
             INamedTypeSymbol typeSymbol,
+            MemberLookupScope lookupScope,
             ImmutableArray<TypeGenerationModel>.Builder builder,
             HashSet<INamedTypeSymbol> visitedTypes,
             Dictionary<INamedTypeSymbol, TypeGenerationModel> typeGenerationModels,
@@ -88,6 +91,7 @@ internal static class GenerationModelFactory
             {
                 typeModel = CreateTypeGenerationModel(
                     typeSymbol,
+                    lookupScope,
                     cancellationToken,
                     assemblyIdentity: typeSymbol.ContainingAssembly?.ToString()
                 );
@@ -146,7 +150,7 @@ internal static class GenerationModelFactory
                 : containingTypeSymbol.ContainingNamespace.ToDisplayString(),
             TypeDeclarations: typeDeclarations.MoveToImmutable(),
             HintName: HintNameFactory.Create(containingTypeSymbol),
-            TargetType: CreateTypeGenerationModel(typeSymbol, cancellationToken)
+            TargetType: CreateTypeGenerationModel(typeSymbol, attributeContext.LookupScope, cancellationToken)
         );
 
         #region Local Functions
@@ -179,6 +183,7 @@ internal static class GenerationModelFactory
 
     private static TypeGenerationModel CreateTypeGenerationModel(
         INamedTypeSymbol typeSymbol,
+        MemberLookupScope lookupScope,
         CancellationToken cancellationToken,
         string? assemblyIdentity = null
     )
@@ -197,6 +202,12 @@ internal static class GenerationModelFactory
                 cancellationToken.ThrowIfCancellationRequested();
 
                 if (!IsValidMember(member))
+                {
+                    continue;
+                }
+
+                if ((!ReferenceEquals(current, typeSymbol) || member is IPropertySymbol { IsOverride: true })
+                    && !lookupScope.ResolvesTo(member, typeSymbol, cancellationToken))
                 {
                     continue;
                 }

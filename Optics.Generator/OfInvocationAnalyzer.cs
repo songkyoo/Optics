@@ -116,10 +116,13 @@ internal static class OfInvocationAnalyzer
             ));
         }
 
+        // 생성된 확장 클래스는 대상 타입 바깥에서 멤버를 조회한다.
+        var lookupScope = new MemberLookupScope(generatorSyntaxContext.SemanticModel, Position: 0);
+
         var typeContext = type switch
         {
-            lensOfType => new TypeContext(Kind: Lens, Symbol: typeSymbol),
-            optionalOfType => new TypeContext(Kind: Optional, Symbol: typeSymbol),
+            lensOfType => new TypeContext(Kind: Lens, Symbol: typeSymbol, LookupScope: lookupScope),
+            optionalOfType => new TypeContext(Kind: Optional, Symbol: typeSymbol, LookupScope: lookupScope),
             _ => throw new InvalidOperationException($"Invalid type: {type}"),
         };
 

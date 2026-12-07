@@ -25,7 +25,8 @@ internal static class OpticsAttributeAnalyzer
             return null;
         }
 
-        if (context.TargetSymbol is not INamedTypeSymbol containingTypeSymbol)
+        if (context.TargetNode is not ClassDeclarationSyntax declaration
+            || context.TargetSymbol is not INamedTypeSymbol containingTypeSymbol)
         {
             return null;
         }
@@ -80,15 +81,20 @@ internal static class OpticsAttributeAnalyzer
             ));
         }
 
+        // 생성된 멤버는 특성 클래스가 중첩된 위치에서 대상 타입의 멤버를 조회한다.
+        var lookupScope = new MemberLookupScope(context.SemanticModel, declaration.Identifier.SpanStart);
+
         var attributeContext = kind switch
         {
             Lens => (AttributeContext)new LensOfAttributeContext(
                 ContainingTypeSymbol: containingTypeSymbol,
-                TypeSymbol: typeSymbol
+                TypeSymbol: typeSymbol,
+                LookupScope: lookupScope
             ),
             Optional => new OptionalOfAttributeContext(
                 ContainingTypeSymbol: containingTypeSymbol,
-                TypeSymbol: typeSymbol
+                TypeSymbol: typeSymbol,
+                LookupScope: lookupScope
             ),
             _ => throw new InvalidOperationException($"Invalid optics kind: {kind}"),
         };

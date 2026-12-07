@@ -186,6 +186,7 @@ internal static class GenerationModelFactory
         cancellationToken.ThrowIfCancellationRequested();
 
         var builder = ImmutableArray.CreateBuilder<MemberGenerationModel>();
+        HashSet<IPropertySymbol>? overriddenProperties = null;
 
         for (var current = typeSymbol; current != null; current = current.BaseType)
         {
@@ -198,6 +199,26 @@ internal static class GenerationModelFactory
                 if (!IsValidMember(member))
                 {
                     continue;
+                }
+
+                if (member is IPropertySymbol property)
+                {
+                    if (overriddenProperties?.Contains(property) == true)
+                    {
+                        continue;
+                    }
+
+                    for (
+                        var overridden = property.OverriddenProperty;
+                        overridden is not null;
+                        overridden = overridden.OverriddenProperty
+                    )
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        overriddenProperties ??= new HashSet<IPropertySymbol>(SymbolEqualityComparer.Default);
+                        overriddenProperties.Add(overridden);
+                    }
                 }
 
                 var isNullable = IsNullable(member);
